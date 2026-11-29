@@ -1,0 +1,3 @@
+- [ ] Replace the starter page with the bilingual portfolio and HamzaOS interaction.
+- [ ] Add centralized mock services, validation, and the requested architecture handoff.
+- [ ] Verify language, chat, contact, responsive layout, and project metadata; commit the finished changes.
