@@ -1,3 +1,6 @@
+/** Shared document shell, route outlet, and application-level error handling.
+ * Props: TanStack supplies route context, child routes, and boundary errors.
+ */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,

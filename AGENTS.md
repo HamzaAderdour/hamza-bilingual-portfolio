@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Portfolio structure
+- Keep `/` as one bilingual portfolio page; translations belong in `portfolio-i18n.ts`, verified identity details in `portfolio-profile.ts`, and external/mock data calls in `services/api.ts` so the UI stays independent of endpoints.

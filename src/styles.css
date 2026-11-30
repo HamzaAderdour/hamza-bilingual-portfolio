@@ -306,7 +306,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 6rem; }
 }
 
 @media (max-width: 760px) {
-  .site-wrap { width: min(100% - 36px, 600px); }
+  .site-wrap { width: min(600px, calc(100% - 36px)); }
   .header-inner { flex-wrap: wrap; gap: 0 14px; padding-top: 12px; padding-bottom: 7px; }
   .site-nav { order: 3; width: 100%; justify-content: flex-start; overflow-x: auto; padding: 6px 0 0; }
   .site-nav > a, .nav-ask { flex: 0 0 auto; }

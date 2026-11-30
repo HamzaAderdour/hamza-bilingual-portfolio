@@ -23,8 +23,9 @@ export function ContactSection({ copy, email, phone, linkedinUrl }: ContactSecti
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
     setStatus("idle");
-    const formData = new FormData(event.currentTarget);
+    const formData = new FormData(form);
     const validation = contactNoteSchema.safeParse({
       name: formData.get("name"),
       companyOrEmail: formData.get("companyOrEmail"),
@@ -40,7 +41,7 @@ export function ContactSection({ copy, email, phone, linkedinUrl }: ContactSecti
     try {
       await submitContactNote(validation.data);
       setStatus("success");
-      event.currentTarget.reset();
+      form.reset();
     } catch {
       setStatus("failure");
     } finally {
