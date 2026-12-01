@@ -2,4 +2,6 @@
 - [ ] Add centralized mock services, validation, and the requested architecture handoff.
 - [ ] Add the supplied email to direct-copy and contact details.
 - [ ] Add the supplied phone number to direct-copy and contact details.
+- [ ] Add the supplied LinkedIn profile to the portfolio links.
+- [ ] Connect the supplied GitHub profile to the live featured-repositories list.
 - [ ] Verify language, chat, contact, responsive layout, and project metadata; commit the finished changes.
