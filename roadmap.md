@@ -1,7 +1,9 @@
-- [ ] Replace the starter page with the bilingual portfolio and HamzaOS interaction.
-- [ ] Add centralized mock services, validation, and the requested architecture handoff.
-- [ ] Add the supplied email to direct-copy and contact details.
-- [ ] Add the supplied phone number to direct-copy and contact details.
-- [ ] Add the supplied LinkedIn profile to the portfolio links.
-- [ ] Connect the supplied GitHub profile to the live featured-repositories list.
-- [ ] Verify language, chat, contact, responsive layout, and project metadata; commit the finished changes.
+- [x] Replace the starter page with the bilingual portfolio and HamzaOS interaction.
+- [x] Add centralized mock services, validation, and the requested architecture handoff.
+- [x] Add the supplied email to direct-copy and contact details.
+- [x] Add the supplied phone number to direct-copy and contact details.
+- [x] Add the supplied LinkedIn profile to the portfolio links.
+- [x] Connect the supplied GitHub profile to the live featured-repositories list.
+- [x] Attach the uploaded CV PDF and enable its download action.
+- [x] Ensure verified email and LinkedIn actions no longer show placeholder labels.
+- [x] Verify language, chat, contact, responsive layout, and project metadata.

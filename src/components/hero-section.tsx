@@ -64,25 +64,25 @@ export function HeroSection({ copy, email, phone, linkedinUrl, onAsk }: HeroSect
               <ArrowDownRight aria-hidden="true" />
             </Button>
             <Button
-              aria-label={email ? `Copy email ${email}` : copy.hero.copyEmail}
+              aria-label={email ? `Copy email ${email}` : copy.hero.emailUnavailable}
               className="contact-copy-button"
               disabled={!email}
               onClick={() => void copyContact(email, "email")}
               variant="outline"
             >
               {copied === "email" ? <Check aria-hidden="true" /> : <Mail aria-hidden="true" />}
-              {copied === "email" ? copy.hero.copied : copy.hero.copyEmail}
+              {copied === "email" ? copy.hero.copied : email ? copy.hero.copyEmail : copy.hero.emailUnavailable}
               {email && <Copy aria-hidden="true" className="copy-hint" />}
             </Button>
             <Button
-              aria-label={phone ? `Copy phone ${phone}` : copy.hero.copyPhone}
+              aria-label={phone ? `Copy phone ${phone}` : copy.hero.phoneUnavailable}
               className="contact-copy-button"
               disabled={!phone}
               onClick={() => void copyContact(phone, "phone")}
               variant="outline"
             >
               {copied === "phone" ? <Check aria-hidden="true" /> : <Phone aria-hidden="true" />}
-              {copied === "phone" ? copy.hero.copied : copy.hero.copyPhone}
+              {copied === "phone" ? copy.hero.copied : phone ? copy.hero.copyPhone : copy.hero.phoneUnavailable}
               {phone && <Copy aria-hidden="true" className="copy-hint" />}
             </Button>
             {linkedinUrl ? (
@@ -93,9 +93,9 @@ export function HeroSection({ copy, email, phone, linkedinUrl, onAsk }: HeroSect
                 </a>
               </Button>
             ) : (
-              <Button aria-label={copy.hero.linkedin} className="linkedin-button" disabled variant="ghost">
+              <Button aria-label={copy.hero.linkedinUnavailable} className="linkedin-button" disabled variant="ghost">
                 <Linkedin aria-hidden="true" />
-                <span>{copy.hero.linkedin}</span>
+                <span>{copy.hero.linkedinUnavailable}</span>
               </Button>
             )}
           </div>

@@ -57,7 +57,7 @@ export function PortfolioHeader({
           </div>
           {cvUrl ? (
             <Button asChild className="cv-button" size="sm">
-              <a href={cvUrl} target="_blank" rel="noreferrer">
+              <a download="CV_Francais.pdf" href={cvUrl}>
                 <Download aria-hidden="true" />
                 <span>{copy.header.downloadCv}</span>
               </a>
