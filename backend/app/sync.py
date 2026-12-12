@@ -5,7 +5,7 @@ from urllib.parse import quote
 
 import httpx
 from google.genai import types
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, HttpUrl
 from qdrant_client import models as qm
 from sqlalchemy import delete, event, select, text
 from sqlalchemy.dialects.postgresql import insert
@@ -18,6 +18,7 @@ DIMENSIONS = 768
 
 class Manifest(BaseModel):
     cover_image: str | None = None
+    demo_url: HttpUrl | None = None
     title_en: str
     title_fr: str
     category: str
@@ -35,7 +36,7 @@ class Manifest(BaseModel):
     stack: list[str] = Field(default_factory=list)
     domain: str
     metrics: list[str]
-    featured_order: int = Field(gt=0)
+    featured_order: int = Field(ge=0)
 
 
 def chunks(markdown):
@@ -127,7 +128,9 @@ async def fetch_repositories(runtime):
                 stars=repo["stargazers_count"],
                 isSample=False,
             )
-            if re.match(r"^https?://", repo["homepage"] or ""):
+            if manifest.demo_url is not None:
+                card["demoUrl"] = str(manifest.demo_url)
+            elif re.match(r"^https?://", repo["homepage"] or ""):
                 card["demoUrl"] = repo["homepage"]
             row = dict(
                 id=repo["id"],
@@ -135,7 +138,7 @@ async def fetch_repositories(runtime):
                 revision=sha,
                 cover_image_url=await cover_url(client, repo["full_name"], sha, manifest.cover_image),
                 featured_order=manifest.featured_order,
-                manifest=manifest.model_dump(),
+                manifest=manifest.model_dump(mode="json"),
                 card=card,
             )
             records.append((row, sections))

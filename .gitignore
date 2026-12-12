@@ -40,3 +40,9 @@ __pycache__/
 .pytest_cache/
 
 /cover-staging/
+
+# Local development notes and preview metadata
+/.codex/
+/.lovable/
+/AGENTS.md
+/PLANS.md

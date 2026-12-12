@@ -1,24 +1,51 @@
-# Hamza Bilingual Portfolio
+# Hamza Aderdour · Bilingual Portfolio & MiniMe
 
-Implement exactly the screenshot and nothing else
+A French and English engineering portfolio with a publishing dashboard and a streaming assistant grounded in my GitHub projects.
 
-This project was built with [Lovable](https://lovable.dev).
+[Visit meethamza.cv](https://meethamza.cv)
 
-## Build with Lovable
+[![Portfolio homepage with the MiniMe launcher](docs/portfolio-cover.png)](https://meethamza.cv)
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/accee4f7-4b91-4798-a920-50e7945a3887).
+## Architecture
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+| Layer | Implementation |
+|---|---|
+| Web | TanStack Start on Vercel, with a same-origin `/api` proxy for NDJSON streaming and admin requests |
+| API | Containerized FastAPI on Render |
+| Content | Neon PostgreSQL stores bilingual content, assets, featured projects, and recruiter notes |
+| Retrieval | Gemini embeddings and Qdrant Cloud index and retrieve README passages. Neon supplies structured project metadata |
+| Generation | Groq `openai/gpt-oss-120b` streams replies, with Gemini Flash as failover |
+| Operations | GitHub Actions triggers project sync. Resend sends contact alerts over HTTPS |
 
-## Development
+## Engineering highlights
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+- **Measured RAG latency.** Cold time to first token fell from an earlier baseline of about 10 s to 1.57 s in a live benchmark. Warm Qdrant retrieval took about 69 ms. The backend reuses provider connections, caches portfolio reads and query embeddings, and logs phase and provider timings.
+- **Rate-limit failover.** Groq runs with zero SDK retries. Before the first visible token, a `429` triggers Gemini Flash and opens a cooldown of up to 30 seconds so subsequent requests can bypass the rate-limited provider.
+- **Protected publishing.** The fail-closed `/admin` dashboard uses HMAC-signed session cookies backed by revocable server-side sessions. It checks request origins for writes, throttles sign-in attempts, and uses content revisions to prevent stale edits from overwriting newer changes.
+- **Automated verification.** Pytest covers backend validation, provider failover, caching, and sync. Vitest covers API contracts and Markdown rendering. Playwright exercises browser flows and streaming.
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+## Local development
+
+Install Node.js, Bun, Python 3.12, and `uv`. Start the frontend and backend in separate terminals.
+
+```bash
+bun install --frozen-lockfile
 npm run dev
 ```
+
+```bash
+cd backend
+cp .env.example .env
+uv sync --frozen
+uv run uvicorn app.main:app --reload --port 8000
+```
+
+Use [`backend/.env.example`](backend/.env.example) to configure Neon, Qdrant, Groq, Gemini, and optional GitHub, admin, and mail settings. The local frontend proxies requests to port 8000. On Vercel, set the server-only `PORTFOLIO_BACKEND_URL` to the Render HTTPS origin.
+
+```bash
+npx tsc --noEmit
+npm test
+(cd backend && uv run pytest)
+```
+
+See the [frontend architecture](FRONTEND_ARCHITECTURE.md) and [content guide](CONTENT_GUIDE.md) for deployment and publishing details.

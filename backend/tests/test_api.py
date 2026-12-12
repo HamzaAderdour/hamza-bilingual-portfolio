@@ -124,8 +124,9 @@ def test_manifest_and_markdown():
         featured_order=1,
     )
     assert Manifest.model_validate(manifest).featured_order == 1
+    assert Manifest.model_validate(manifest | {"featured_order": 0}).featured_order == 0
     with pytest.raises(ValidationError):
-        Manifest.model_validate(manifest | {"featured_order": 0})
+        Manifest.model_validate(manifest | {"featured_order": -1})
     assert chunks("Intro\n## Data\n```md\n## inside\n```\n## BI\nView") == [
         ("README", "Intro"),
         ("Data", "```md\n## inside\n```"),

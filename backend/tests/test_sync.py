@@ -129,3 +129,51 @@ async def test_cover_service_failure():
             await sync.cover_url(client, "owner/repo", "abc", None)
         with pytest.raises(ValueError):
             await sync.cover_url(client, "owner/repo", "abc", "../outside.jpg")
+
+
+@pytest.mark.parametrize("demo_url,expected", [
+    ("https://meethamza.cv", "https://meethamza.cv/"),
+    (None, "https://original.example"),
+])
+async def test_manifest_demo_overrides_repository_homepage(demo_url, expected):
+    from base64 import b64encode
+    from pathlib import Path
+
+    manifest_path = Path(__file__).resolve().parents[2] / "portfolio.json"
+    manifest = sync.Manifest.model_validate_json(manifest_path.read_text())
+    assert manifest.category == "personal"
+    assert manifest.cover_image == "docs/portfolio-cover.png"
+    assert (manifest_path.parent / manifest.cover_image).is_file()
+    data = manifest.model_dump(mode="json") | {"demo_url": demo_url}
+    repo = {
+        "name": "hamza-bilingual-portfolio", "full_name": "owner/hamza-bilingual-portfolio",
+        "private": False, "topics": ["portfolio-featured"], "default_branch": "main", "id": 8,
+        "description": "Portfolio", "language": "TypeScript", "html_url": "https://example.org/repo",
+        "homepage": "https://original.example", "stargazers_count": 0,
+    }
+
+    def respond(request):
+        path = request.url.path
+        if path == "/users/owner/repos":
+            return httpx.Response(200, json=[repo])
+        if path.endswith("/commits/main"):
+            return httpx.Response(200, json={"sha": "revision"})
+        assert request.url.params["ref"] == "revision"
+        if path.endswith("/portfolio.json"):
+            import json
+            body = json.dumps(data)
+        elif path.endswith("/README.md"):
+            body = "## Architecture\nPortfolio overview"
+        else:
+            assert path.endswith("/docs/portfolio-cover.png")
+            return httpx.Response(200, json={"type": "file"})
+        return httpx.Response(200, json={"content": b64encode(body.encode()).decode()})
+
+    async with httpx.AsyncClient(
+        base_url="https://api.github.com", transport=httpx.MockTransport(respond),
+    ) as github:
+        runtime = SimpleNamespace(settings=SimpleNamespace(github_username="owner"), github=github)
+        (row, _), = await sync.fetch_repositories(runtime)
+    assert row["card"]["demoUrl"] == expected
+    assert row["cover_image_url"].endswith("/revision/docs/portfolio-cover.png")
+    assert row["manifest"]["featured_order"] == 0
