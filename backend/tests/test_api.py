@@ -18,6 +18,9 @@ async def client(monkeypatch):
         cors_origins=[],
         github_username="Tester",
         admin_sync_token="test-token",
+        contact_notify_to="",
+        resend_api_key="",
+        resend_from_email="Portfolio <onboarding@resend.dev>",
         smtp_host="",
         smtp_from="",
         smtp_user="",
@@ -524,3 +527,64 @@ async def test_meta_uses_model_specific_questions_and_no_sources(client, monkeyp
         assert sources == {"type": "sources", "sources": []}
     evidence.assert_not_awaited()
     current.assert_not_awaited()
+
+
+@pytest.mark.parametrize("contact,reply_to", [
+    ("visitor+jobs@example.org", "visitor+jobs@example.org"),
+    ("Company name", None),
+    ("visitor@example.org\nBcc: other@example.org", None),
+])
+def test_resend_notification_payload(client, monkeypatch, contact, reply_to):
+    _, _, settings = client
+    settings.resend_api_key = "test-resend-key"
+    settings.contact_notify_to = "inbox@example.org"
+    settings.smtp_to = "legacy@example.org"
+    smtp = Mock()
+    monkeypatch.setattr(api.smtplib, "SMTP", smtp)
+    post = Mock(return_value=httpx.Response(200, json={"id": "email-id"}))
+    monkeypatch.setattr(api.httpx, "post", post)
+    message = "Hello & welcome\n<script>text</script>"
+    api.notify(settings, api.Note(name="A <B>", contact=contact, message=message))
+
+    url, = post.call_args.args
+    assert url == "https://api.resend.com/emails"
+    args = post.call_args.kwargs
+    assert args["headers"] == {"Authorization": "Bearer test-resend-key"}
+    payload = args["json"]
+    assert payload["from"] == settings.resend_from_email
+    assert payload["to"] == ["inbox@example.org"]
+    assert payload.get("reply_to") == reply_to
+    assert "MiniMe Portfolio" in payload["subject"]
+    assert "A &lt;B&gt;" in payload["html"]
+    assert "&lt;script&gt;text&lt;/script&gt;" in payload["html"]
+    assert message in payload["text"]
+    smtp.assert_not_called()
+
+
+async def test_resend_failure_preserves_saved_response_and_redacts_provider_body(client, monkeypatch, caplog):
+    http, app, settings = client
+    settings.resend_api_key = "test-resend-key"
+    settings.contact_notify_to = "inbox@example.org"
+    saved = []
+    contact = "private-visitor@example.org"
+    message = "Private contact message"
+
+    @asynccontextmanager
+    async def begin():
+        yield SimpleNamespace(add=saved.append)
+        saved.append("committed")
+
+    def rejected(*args, **kwargs):
+        assert saved[-1] == "committed"
+        return httpx.Response(422, json={
+            "name": "validation_error",
+            "message": f"{contact} {message} {settings.resend_api_key}",
+        })
+
+    app.state.runtime = SimpleNamespace(sessions=SimpleNamespace(begin=begin))
+    monkeypatch.setattr(api.httpx, "post", rejected)
+    result = await http.post("/contact-notes", json=dict(name="Test", contact=contact, message=message))
+    assert result.status_code == 201 and result.json() == {"mode": "live"}
+    assert "Resend contact alert failed: HTTP 422 (validation_error)" in caplog.text
+    for value in (contact, message, settings.resend_api_key):
+        assert value not in caplog.text

@@ -11,6 +11,7 @@ from email.message import EmailMessage
 from types import SimpleNamespace
 from typing import Annotated, Literal
 
+import httpx
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -68,26 +69,69 @@ DOMAIN_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
 EMAIL_ADDRESS = re.compile(rf"{ATOM}(?:\.{ATOM})*@{DOMAIN_LABEL}(?:\.{DOMAIN_LABEL})+")
 
 
+RESEND_ERROR_NAMES = {
+    "validation_error", "missing_api_key", "invalid_api_key", "restricted_api_key",
+    "rate_limit_exceeded", "daily_quota_exceeded", "monthly_quota_exceeded",
+    "invalid_from_address", "invalid_to_address", "invalid_reply_to",
+    "missing_required_field", "internal_server_error", "application_error",
+}
+
+
+def send_resend(settings, recipients, subject, plain, html, reply_to):
+    payload = {
+        "from": settings.resend_from_email,
+        "to": [address.strip() for address in recipients.split(",") if address.strip()],
+        "subject": subject, "text": plain, "html": html,
+    }
+    if reply_to:
+        payload["reply_to"] = reply_to
+    response = httpx.post(
+        "https://api.resend.com/emails",
+        headers={"Authorization": f"Bearer {settings.resend_api_key}"},
+        json=payload, timeout=15.0,
+    )
+    if not response.is_success:
+        # Provider error messages can echo the submitted addresses or alert body.
+        try:
+            error = response.json()
+        except ValueError:
+            error = {}
+        name = error.get("name") if isinstance(error, dict) else None
+        logging.getLogger(__name__).warning(
+            "Resend contact alert failed: HTTP %d (%s)",
+            response.status_code,
+            name if isinstance(name, str) and name in RESEND_ERROR_NAMES else "unknown_error",
+        )
+
+
 def notify(settings, note):
+    provider = "Resend" if settings.resend_api_key else "SMTP"
     try:
-        mail = EmailMessage()
-        mail["From"] = formataddr(("MiniMe Portfolio", settings.smtp_from or settings.smtp_user))
-        mail["To"] = settings.smtp_to
+        recipient = settings.contact_notify_to or settings.smtp_to
         name = " ".join(note.name.splitlines())
         contact = " ".join(note.contact.splitlines())
-        mail["Subject"] = f"[MiniMe Portfolio] New message from {name} ({contact})"
-        if EMAIL_ADDRESS.fullmatch(note.contact):
-            mail["Reply-To"] = note.contact
-        mail.set_content(f"Name: {note.name}\nContact: {note.contact}\n\n{note.message}")
-        mail.add_alternative(
-            f"""<div style="max-width:560px;padding:24px;border:1px solid #d5dae0;border-radius:12px;font-family:Arial,sans-serif">
+        subject = f"[MiniMe Portfolio] New message from {name} ({contact})"
+        reply_to = note.contact if EMAIL_ADDRESS.fullmatch(note.contact) else None
+        plain = f"Name: {note.name}\nContact: {note.contact}\n\n{note.message}"
+        html = f"""<div style="max-width:560px;padding:24px;border:1px solid #d5dae0;border-radius:12px;font-family:Arial,sans-serif">
 <p style="color:#36567a">MiniMe Portfolio</p>
 <h2>New contact message</h2>
 <p><strong>Name</strong><br>{escape(note.name)}</p>
 <p><strong>Contact</strong><br>{escape(note.contact)}</p>
 <p><strong>Message</strong><br>{"<br>".join(escape(note.message).splitlines())}</p>
-</div>""", subtype="html",
-        )
+</div>"""
+        if settings.resend_api_key:
+            send_resend(settings, recipient, subject, plain, html, reply_to)
+            return
+
+        mail = EmailMessage()
+        mail["From"] = formataddr(("MiniMe Portfolio", settings.smtp_from or settings.smtp_user))
+        mail["To"] = recipient
+        mail["Subject"] = subject
+        if reply_to:
+            mail["Reply-To"] = reply_to
+        mail.set_content(plain)
+        mail.add_alternative(html, subtype="html")
         transport = smtplib.SMTP_SSL if settings.smtp_port == 465 else smtplib.SMTP
         with transport(settings.smtp_host, settings.smtp_port, timeout=15) as server:
             if settings.smtp_port != 465:
@@ -95,8 +139,8 @@ def notify(settings, note):
             if settings.smtp_user:
                 server.login(settings.smtp_user, settings.smtp_password)
             server.send_message(mail)
-    except Exception:
-        logging.getLogger(__name__).warning("Contact alert delivery failed")
+    except Exception as exc:
+        logging.getLogger(__name__).warning("%s contact alert failed (%s)", provider, type(exc).__name__)
 
 
 def create_app(settings=None):
@@ -205,7 +249,8 @@ def create_app(settings=None):
     async def contact(note: Note, tasks: BackgroundTasks):
         async with app.state.runtime.sessions.begin() as session:
             session.add(Contact(**note.model_dump()))
-        if settings.smtp_host and (settings.smtp_from or settings.smtp_user) and settings.smtp_to:
+        smtp_ready = settings.smtp_host and (settings.smtp_from or settings.smtp_user)
+        if (settings.contact_notify_to or settings.smtp_to) and (settings.resend_api_key or smtp_ready):
             tasks.add_task(notify, settings, note)
         return {"mode": "live"}
 

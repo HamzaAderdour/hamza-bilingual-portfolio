@@ -102,3 +102,6 @@ The live Smart City pair reached first token in 1,955 ms cold and 462 ms warm. B
 Set Gemini 3.5 Flash thinking to minimal, keep async deltas and the lifespan client, and bound generation HTTP attempts and timeout. Record provider and provider TTFT separately from end-to-end TTFT. Repeat the two-request live fallback benchmark with an injected Groq 429.
 
 The same live, injected-429 request pair reached first token in 2,035 ms and 867 ms. Gemini provider TTFT was 915 ms and 798 ms. One Groq attempt was observed across both requests. The fallback test confirms thought deltas are excluded and visible text is available before the stream finishes. 70 pytest tests, TypeScript, and 18 Vitest tests passed.
+
+## Contact notifications on Render
+Prefer Resend HTTPS when a key is configured, retaining local SMTP fallback and the existing save-first HTTP response. Share the branded alert content, validate Reply-To, and log status plus a safe Resend error code. Verify both delivery paths without sending live email.

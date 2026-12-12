@@ -34,6 +34,9 @@ class Settings(BaseSettings):
         "http://localhost:3000", "http://localhost:8080",
         "http://127.0.0.1:3000", "http://127.0.0.1:8080",
     ]
+    contact_notify_to: str = ""
+    resend_api_key: str = Field(default="", repr=False)
+    resend_from_email: str = "Portfolio <onboarding@resend.dev>"
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""
