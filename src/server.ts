@@ -1,3 +1,4 @@
+import { proxyApi } from "./lib/api-proxy.server";
 import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
@@ -49,6 +50,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
 // twice and renders garbled.
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    if (new URL(request.url).pathname.startsWith("/api/")) return proxyApi(request, env);
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

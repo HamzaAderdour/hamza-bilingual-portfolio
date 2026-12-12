@@ -1,7 +1,7 @@
-/** Direct contact details and validated preview-only note form.
+/** Direct contact details and validated note form.
  * Props: translated contact copy and verified personal links for Hamza.
  */
-import { useState, type FormEvent } from "react";
+import { memo, useState, type FormEvent } from "react";
 import { ArrowUpRight, LoaderCircle, Send } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -17,9 +17,16 @@ interface ContactSectionProps {
   linkedinUrl: string;
 }
 
-export function ContactSection({ copy, email, phone, linkedinUrl }: ContactSectionProps) {
+export const ContactSection = memo(function ContactSection({
+  copy,
+  email,
+  phone,
+  linkedinUrl,
+}: ContactSectionProps) {
   const [submitting, setSubmitting] = useState(false);
-  const [status, setStatus] = useState<"idle" | "invalid" | "success" | "failure">("idle");
+  const [status, setStatus] = useState<"idle" | "invalid" | "success" | "preview" | "failure">(
+    "idle",
+  );
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -39,9 +46,9 @@ export function ContactSection({ copy, email, phone, linkedinUrl }: ContactSecti
 
     setSubmitting(true);
     try {
-      await submitContactNote(validation.data);
-      setStatus("success");
-      form.reset();
+      const result = await submitContactNote(validation.data);
+      setStatus(result.mode === "live" ? "success" : "preview");
+      if (result.mode === "live") form.reset();
     } catch {
       setStatus("failure");
     } finally {
@@ -64,24 +71,40 @@ export function ContactSection({ copy, email, phone, linkedinUrl }: ContactSecti
           <div className="contact-details">
             <div className="contact-detail-row">
               <span>{copy.contact.emailLabel}</span>
-              {email ? <a href={`mailto:${email}`}>{email}<ArrowUpRight aria-hidden="true" /></a> : <span>{copy.contact.notAdded}</span>}
+              {email ? (
+                <a href={`mailto:${email}`}>
+                  {email}
+                  <ArrowUpRight aria-hidden="true" />
+                </a>
+              ) : (
+                <span>{copy.contact.notAdded}</span>
+              )}
             </div>
             <div className="contact-detail-row">
               <span>{copy.contact.phoneLabel}</span>
-              {phone ? <a href={`tel:${phone}`}>{phone}<ArrowUpRight aria-hidden="true" /></a> : <span>{copy.contact.notAdded}</span>}
+              {phone ? (
+                <a href={`tel:${phone}`}>
+                  {phone}
+                  <ArrowUpRight aria-hidden="true" />
+                </a>
+              ) : (
+                <span>{copy.contact.notAdded}</span>
+              )}
             </div>
             <div className="contact-detail-row">
               <span>{copy.contact.linkedinLabel}</span>
               {linkedinUrl ? (
                 <a href={linkedinUrl} target="_blank" rel="noreferrer">
-                  LinkedIn<ArrowUpRight aria-hidden="true" />
+                  LinkedIn
+                  <ArrowUpRight aria-hidden="true" />
                 </a>
-              ) : <span>{copy.contact.notAdded}</span>}
+              ) : (
+                <span>{copy.contact.notAdded}</span>
+              )}
             </div>
           </div>
 
           <form className="contact-form" onSubmit={handleSubmit} noValidate>
-            <p className="form-preview-note">{copy.contact.previewNotice}</p>
             <label className="form-field">
               <span>{copy.contact.formName}</span>
               <Input
@@ -117,11 +140,16 @@ export function ContactSection({ copy, email, phone, linkedinUrl }: ContactSecti
             </label>
             <div aria-live="polite" className={`form-feedback form-feedback-${status}`}>
               {status === "success" && copy.contact.success}
+              {status === "preview" && copy.contact.previewNotice}
               {status === "invalid" && copy.contact.invalid}
               {status === "failure" && copy.contact.failure}
             </div>
             <Button className="contact-submit" disabled={submitting} type="submit">
-              {submitting ? <LoaderCircle aria-hidden="true" className="spin-icon" /> : <Send aria-hidden="true" />}
+              {submitting ? (
+                <LoaderCircle aria-hidden="true" className="spin-icon" />
+              ) : (
+                <Send aria-hidden="true" />
+              )}
               {submitting ? copy.contact.sending : copy.contact.send}
             </Button>
           </form>
@@ -129,4 +157,4 @@ export function ContactSection({ copy, email, phone, linkedinUrl }: ContactSecti
       </div>
     </section>
   );
-}
+});

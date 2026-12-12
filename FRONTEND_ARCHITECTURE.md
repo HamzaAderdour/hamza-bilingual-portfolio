@@ -7,7 +7,7 @@ src/
 ├── components/
 │   ├── contact-section.tsx       Contact links and validated preview form
 │   ├── experience-section.tsx    Givenchy, Smart City, and AeroVelo cards
-│   ├── hamza-os-drawer.tsx       Accessible assistant panel and streamed UI
+│   ├── minime-drawer.tsx       Accessible assistant panel and streamed UI
 │   ├── hero-section.tsx          Intro, stack, and copy/link actions
 │   ├── portfolio-header.tsx      Sticky navigation and FR/EN switch
 │   ├── projects-section.tsx      GitHub/sample repository cards
@@ -87,16 +87,16 @@ src/
 
 1. `src/lib/portfolio-i18n.ts` exports the `Language` type (`"fr" | "en"`) and one complete copy dictionary per language. Experience descriptions, navigation, form messages, assistant prompts, and labels live in this dictionary.
 2. `src/routes/index.tsx` owns `language`, initially `"fr"`, and reads `portfolioCopy[language]` once per render.
-3. `PortfolioHeader` calls `onLanguageChange`; the route updates React state without navigation or reload. The same `copy` object is passed to every section and the HamzaOS drawer.
+3. `PortfolioHeader` calls `onLanguageChange`; the route updates React state without navigation or reload. The same `copy` object is passed to every section and the MiniMe drawer.
 4. An effect synchronizes `document.documentElement.lang` with the selected language. The server-rendered default is French.
 5. `fetchFeaturedProjects(username, language)` receives the same language only for its local fallback; live GitHub repository data remains language-neutral.
 
 ## Data flow and current limits
 
-- Verified personal values are held in `src/lib/portfolio-profile.ts`. Blank fields deliberately keep the corresponding email, phone, LinkedIn, CV, or GitHub actions unavailable until real details are supplied.
-- `src/services/api.ts` owns all external/mock data operations. A valid GitHub username fetches public repositories from GitHub; missing/invalid identity or network/API failure returns bilingual, clearly marked samples.
-- HamzaOS currently streams a local bilingual answer in small text chunks and returns section source links. It does not call an AI service.
-- `submitContactNote()` validates at the form and service boundary, then returns `{ mode: "mock" }`. The page says the note is not delivered; no note is stored or sent.
+- Update bilingual content, social links, skills, and local asset paths in `src/data/portfolio-content.ts`. The profile adapter selects the available localized CV.
+- `src/services/api.ts` validates FastAPI responses. The project grid displays synced repositories and links to GitHub when they are unavailable.
+- MiniMe consumes NDJSON through the same-origin proxy. The drawer renders sanitized assistant Markdown and sends up to six prior messages from completed exchanges in optional `history`. History stays in the open page. Requests send `pace: false` when reduced motion is enabled to skip artificial direct-reply delays. The terminal sources event marks successful completion.
+- Contact submissions go through the service to FastAPI for validation, persistence, and configured email notification.
 - The contact schema requires a 2–80 character name, 3–120 character company/email, and 10–1200 character message. Reapply these limits in FastAPI before persistence or delivery.
 
 ## Replacing the mock functions with FastAPI
@@ -127,3 +127,9 @@ src/
 6. Define the streaming response as newline-delimited JSON events: `{ "type": "token", "text": "..." }` for each text chunk, then `{ "type": "sources", "sources": [...] }`. Read the response body with `response.body.getReader()`, decode chunks with `TextDecoder`, buffer incomplete lines, parse complete lines as `unknown`, validate each event, call `onChunk(event.text)` only for `token`, and retain validated sources for the final `ChatResponse`.
 7. Throw on non-2xx responses, missing response bodies, malformed events, or missing final sources. The drawer already displays an error state. Keep every endpoint call in `src/services/api.ts`; never put private AI or email credentials in browser code.
 8. Add or update tests in `src/test/api.test.ts` for endpoint success, invalid payloads, and service failure while retaining the existing contact length and sample-fallback tests.
+## Portfolio administration
+
+- Deploy the TanStack Start server with Nitro (Vercel selects the Vercel preset). Set the server-only `PORTFOLIO_BACKEND_URL` to the FastAPI HTTPS origin. Browser requests use the same-origin `/api` proxy and its fixed route allowlist. Keep that prefix on the application server so cookies and the streaming response pass through it. Set the function duration long enough for the GitHub sync and provider requests.
+- In FastAPI, set `ADMIN_ORIGIN` to the exact portfolio origin and set a strong `ADMIN_PASSWORD` (at least 12 characters) and independent random `ADMIN_SESSION_SECRET` (at least 32 characters). Keep these values in backend environment settings. The dashboard stays disabled if these settings are incomplete. Use an HTTPS origin in production. For local development use `http://localhost:3000` and start FastAPI on `127.0.0.1:8000`.
+- The browser uploads raw files on `/api/admin/assets/*`. Limits are 4,000,000 bytes for each CV and 3,000,000 bytes for the portrait. `/api/assistant/stream` forwards NDJSON chunks directly with cache and transformation disabled. Existing GitHub Actions continue calling FastAPI directly with `X-Admin-Token`.
+- The dashboard saves to Neon. `backend/app/portfolio-defaults.json` seeds the database once and provides the bundled fallback. Visitor-facing content refreshes on navigation and window focus. A save conflict requires reloading the latest revision.

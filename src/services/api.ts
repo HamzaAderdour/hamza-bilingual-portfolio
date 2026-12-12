@@ -1,21 +1,13 @@
+import { findSkillIcon } from "@/lib/skill-icons";
 import { z } from "zod";
 
 import type { Language } from "@/lib/portfolio-i18n";
 
-export interface FeaturedProject {
-  name: string;
-  description: string;
-  language: string | null;
-  topics: string[];
-  repositoryUrl?: string;
-  demoUrl?: string;
-  stars?: number;
-  isSample: boolean;
-}
+export type FeaturedProject = z.output<typeof projectSchema>;
 
 export interface FeaturedProjectsResponse {
   projects: FeaturedProject[];
-  source: "github" | "sample";
+  source: "github" | "unavailable";
 }
 
 export interface ChatSource {
@@ -35,132 +27,52 @@ export const contactNoteSchema = z.object({
 
 export type ContactNote = z.infer<typeof contactNoteSchema>;
 
-const sampleProjects: Record<Language, FeaturedProject[]> = {
-  en: [
-    {
-      name: "smart-city-streaming-lab",
-      description:
-        "Sample entry based on the Smart City IoT experience: real-time ingestion with Kafka, Airflow, FastAPI, and Docker.",
-      language: "Python",
-      topics: ["Kafka", "Airflow", "FastAPI"],
-      isSample: true,
-    },
-    {
-      name: "aerovelo-warehouse-lab",
-      description:
-        "Sample entry based on the AeroVelo experience: a PostgreSQL Bronze–Silver–Gold warehouse with a React BI view.",
-      language: "TypeScript",
-      topics: ["PostgreSQL", "React", "BI"],
-      isSample: true,
-    },
-    {
-      name: "retail-planning-lab",
-      description:
-        "Sample entry based on the Givenchy experience: Anaplan EPM budgeting and retail forecasting workflows.",
-      language: "Anaplan",
-      topics: ["EPM", "Retail", "Forecasting"],
-      isSample: true,
-    },
-  ],
-  fr: [
-    {
-      name: "smart-city-streaming-lab",
-      description:
-        "Exemple inspiré de l’expérience Smart City IoT : ingestion temps réel avec Kafka, Airflow, FastAPI et Docker.",
-      language: "Python",
-      topics: ["Kafka", "Airflow", "FastAPI"],
-      isSample: true,
-    },
-    {
-      name: "aerovelo-warehouse-lab",
-      description:
-        "Exemple inspiré de l’expérience AeroVelo : entrepôt PostgreSQL Bronze–Silver–Gold et vue BI sous React.",
-      language: "TypeScript",
-      topics: ["PostgreSQL", "React", "BI"],
-      isSample: true,
-    },
-    {
-      name: "retail-planning-lab",
-      description:
-        "Exemple inspiré de l’expérience Givenchy : budgétisation Anaplan EPM et prévisions retail.",
-      language: "Anaplan",
-      topics: ["EPM", "Retail", "Prévisions"],
-      isSample: true,
-    },
-  ],
-};
-
-const githubRepositorySchema = z.object({
-  name: z.string().min(1).max(100),
-  description: z.string().nullable(),
-  language: z.string().nullable(),
-  topics: z.array(z.string().max(40)).max(30).default([]),
-  html_url: z.string().url(),
-  homepage: z.string().nullable(),
-  stargazers_count: z.number().int().nonnegative(),
-  fork: z.boolean(),
-  archived: z.boolean(),
+const apiBase = () => import.meta.env["VITE_API_BASE_URL"] === "" ? "" : "/api";
+const webUrl = z.url({ protocol: /^https?$/ });
+const projectSchema = z.object({
+  coverImageUrl: webUrl.nullish(),
+  name: z.string().min(1), description: z.string(), language: z.string().nullable(),
+  topics: z.array(z.string()), repositoryUrl: webUrl.optional(), demoUrl: webUrl.optional(),
+  stars: z.number().int().nonnegative().optional(), isSample: z.literal(false),
+  category: z.string().optional(), display_title: z.string().optional(),
+  title_en: z.string().optional(), title_fr: z.string().optional(),
+  role_en: z.string().optional(), role_fr: z.string().optional(),
+  period_en: z.string().optional(), period_fr: z.string().optional(),
+  summary_en: z.string().optional(), summary_fr: z.string().optional(),
+  location_en: z.string().optional(), location_fr: z.string().optional(),
+  organization: z.string().optional(), domain: z.string().optional(),
+  start_date: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
+  stack: z.array(z.string()).optional(),
 });
-
-const githubRepositoryListSchema = z.array(githubRepositorySchema).max(100);
-
+const eventSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("token"), text: z.string() }),
+  z.object({ type: z.literal("sources"), sources: z.array(z.object({
+    label: z.string().min(1), href: z.union([webUrl, z.string().regex(/^#[\w-]+$/)]),
+  })) }),
+]);
 const githubUsernamePattern = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
-
-function safeWebUrl(value: string | null): string | undefined {
-  if (!value) return undefined;
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
-    return url.toString();
-  } catch {
-    return undefined;
-  }
-}
 
 export async function fetchFeaturedProjects(
   username: string,
-  language: Language,
+  _language: Language,
 ): Promise<FeaturedProjectsResponse> {
   const normalizedUsername = username.trim();
-  if (!normalizedUsername || !githubUsernamePattern.test(normalizedUsername)) {
-    return { projects: sampleProjects[language], source: "sample" };
-  }
-
+  const fallback = { projects: [], source: "unavailable" as const };
+  if (!apiBase() || !githubUsernamePattern.test(normalizedUsername)) return fallback;
   try {
-    const response = await fetch(
-      `https://api.github.com/users/${encodeURIComponent(normalizedUsername)}/repos?sort=updated&per_page=30`,
-      { headers: { Accept: "application/vnd.github+json" } },
+    const response = await fetch(`${apiBase()}/projects/featured?username=${encodeURIComponent(normalizedUsername)}`);
+    if (!response.ok) return fallback;
+    const projects = projectSchema.array().parse(await response.json()).map(
+      ({ repositoryUrl, demoUrl, stars, ...project }): FeaturedProject => ({
+        ...project,
+        ...(repositoryUrl && { repositoryUrl }),
+        ...(demoUrl && { demoUrl }),
+        ...(stars !== undefined && { stars }),
+      }),
     );
-    if (!response.ok) return { projects: sampleProjects[language], source: "sample" };
-
-    const payload: unknown = await response.json();
-    const parsedRepositories = githubRepositoryListSchema.safeParse(payload);
-    if (!parsedRepositories.success) {
-      return { projects: sampleProjects[language], source: "sample" };
-    }
-
-    const projects = parsedRepositories.data
-      .filter((repository) => !repository.fork && !repository.archived)
-      .slice(0, 6)
-      .map((repository): FeaturedProject => {
-        const baseProject: FeaturedProject = {
-          name: repository.name,
-          description: repository.description?.trim() || "",
-          language: repository.language,
-          topics: repository.topics,
-          repositoryUrl: repository.html_url,
-          isSample: false,
-        };
-        const demoUrl = safeWebUrl(repository.homepage);
-        if (demoUrl) baseProject.demoUrl = demoUrl;
-        if (repository.stargazers_count > 0) baseProject.stars = repository.stargazers_count;
-        return baseProject;
-      });
-
-    if (projects.length === 0) return { projects: [], source: "github" };
     return { projects, source: "github" };
   } catch {
-    return { projects: sampleProjects[language], source: "sample" };
+    return fallback;
   }
 }
 
@@ -184,7 +96,7 @@ function assistantAnswer(message: string, language: Language): { body: string; s
     if (/rh|hr|résumé|summary|recrut/.test(prompt)) {
       return {
         body:
-          "Hamza Aderdour est candidat à un stage de fin d’études en ingénierie data et IA. Son portfolio présente des expériences en planification Anaplan EPM, en streaming IoT avec Kafka et Airflow, et en entrepôt PostgreSQL avec une interface React.",
+          "Hamza est candidat à un stage de fin d’études en ingénierie data et IA. Son portfolio présente des expériences en planification Anaplan EPM, en streaming IoT avec Kafka et Airflow, et en entrepôt PostgreSQL avec une interface React.",
         sources: [{ label: "Profil", href: "#top" }, { label: "Expériences", href: "#experience" }],
       };
     }
@@ -212,7 +124,7 @@ function assistantAnswer(message: string, language: Language): { body: string; s
   if (/hr|summary|recruit/.test(prompt)) {
     return {
       body:
-        "Hamza Aderdour is a Data & AI Engineering student and final-year internship candidate. The portfolio highlights Anaplan EPM planning, Kafka-based IoT streaming, and a PostgreSQL warehouse with a React interface.",
+        "Hamza is a Data & AI Engineering student and final-year internship candidate. His portfolio highlights Anaplan EPM planning, Kafka-based IoT streaming, and a PostgreSQL warehouse with a React interface.",
       sources: [{ label: "Profile", href: "#top" }, { label: "Experience", href: "#experience" }],
     };
   }
@@ -223,13 +135,67 @@ function assistantAnswer(message: string, language: Language): { body: string; s
   };
 }
 
+const chatHistorySchema = z.array(z.strictObject({
+  role: z.enum(["user", "assistant"]),
+  content: z.string().trim().min(1).refine((value) => Array.from(value).length <= 2000),
+})).max(6);
+export type ChatTurn = z.output<typeof chatHistorySchema>[number];
+
 export async function streamChatMessage(
   message: string,
   language: Language,
   onChunk: (chunk: string) => void,
+  history: readonly ChatTurn[] = [],
+  pace = true,
 ): Promise<ChatResponse> {
   const safeMessage = z.string().trim().min(1).max(500).parse(message);
+  const recent = chatHistorySchema.parse(history);
+  if (apiBase()) {
+    let response: Response | undefined;
+    try {
+      response = await fetch(`${apiBase()}/assistant/stream`, {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
+        body: JSON.stringify({ message: safeMessage, language, ...(!pace && { pace }), ...(recent.length && { history: recent }) }),
+      });
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+    }
+    if (response) {
+      if (!response.ok || !response.body) throw new Error("Assistant unavailable");
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8", { fatal: true });
+      let buffer = "";
+      let sources: ChatSource[] | undefined;
+      const consume = (line: string) => {
+        if (!line.trim()) return;
+        if (sources) throw new Error("Unexpected event after sources");
+        const event = eventSchema.parse(JSON.parse(line));
+        if (event.type === "token") onChunk(event.text);
+        else sources = event.sources;
+      };
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          buffer += decoder.decode(value, { stream: !done });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() ?? "";
+          lines.forEach(consume);
+          if (done) break;
+        }
+        consume(buffer);
+        if (!sources) throw new Error("Assistant stream missing sources");
+        return { sources };
+      } finally {
+        await reader.cancel().catch(() => {});
+        reader.releaseLock();
+      }
+    }
+  }
   const response = assistantAnswer(safeMessage, language);
+  if (!pace) {
+    onChunk(response.body);
+    return { sources: response.sources };
+  }
   const chunks = response.body.split(/(\s+)/).filter(Boolean);
 
   for (const chunk of chunks) {
@@ -240,8 +206,129 @@ export async function streamChatMessage(
   return { sources: response.sources };
 }
 
-export async function submitContactNote(input: unknown): Promise<{ mode: "mock" }> {
-  contactNoteSchema.parse(input);
-  await new Promise<void>((resolve) => setTimeout(resolve, 250));
-  return { mode: "mock" };
+export async function submitContactNote(input: unknown): Promise<{ mode: "live" | "mock" }> {
+  const { name, companyOrEmail: contact, message } = contactNoteSchema.parse(input);
+  if (!apiBase()) return { mode: "mock" };
+  let response: Response;
+  try {
+    response = await fetch(`${apiBase()}/contact-notes`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, contact, message }),
+    });
+  } catch (error) {
+    if (error instanceof TypeError) return { mode: "mock" };
+    throw error;
+  }
+  if (!response.ok) throw new Error("Contact delivery failed");
+  return { mode: "live" };
+}
+
+const textField = z.string().trim().min(1).max(160);
+const description = z.string().trim().max(800);
+const bioSchema = z.strictObject({
+  headline: textField, subheadline: textField, introduction: description, availability: textField,
+});
+const degreeSchema = z.strictObject({ name: textField, school: textField, period: textField });
+const skillSchema = z.strictObject({
+  name: textField, icon: z.string().refine((key) => !!findSkillIcon(key), "Unknown skill icon"), color: z.string().regex(/^#[\da-f]{6}$/i),
+  en: description, fr: description,
+});
+const spokenLanguageSchema = z.strictObject({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+  name_fr: textField, name_en: textField, level_fr: textField, level_en: textField,
+});
+export const contentSchema = z.strictObject({
+  email: z.union([z.literal(""), z.email().max(254).refine((email) => !/[:/?&#%]/.test(email))]),
+  phone: z.string().max(35).regex(/^[+0-9() .-]*$/),
+  linkedinUrl: z.union([z.literal(""), webUrl.max(500).refine((url) => {
+    const parsed = new URL(url);
+    return !parsed.username && !parsed.password;
+  })]),
+  skills: z.array(skillSchema).max(40),
+  education: z.array(z.strictObject({ en: degreeSchema, fr: degreeSchema })).max(20),
+  bio: z.strictObject({ en: bioSchema, fr: bioSchema }),
+  languages: z.array(spokenLanguageSchema).max(20).refine(
+    (entries) => new Set(entries.map(({ id }) => id)).size === entries.length,
+    "Language IDs must be unique",
+  ),
+});
+export type PortfolioContent = z.output<typeof contentSchema>;
+const etag = z.string().regex(/^[a-f0-9]{64}$/);
+const assetKeys = z.enum(["cv_en", "cv_fr", "portrait"]);
+export type AssetKey = z.output<typeof assetKeys>;
+const contentResponse = z.object({
+  content: contentSchema, revision: z.number().int().positive(),
+  assets: z.partialRecord(assetKeys, etag),
+});
+export type ContentResponse = z.output<typeof contentResponse>;
+export const uploadLimits = { pdf: 4_000_000, image: 3_000_000 };
+const sessionSchema = z.object({ enabled: z.boolean(), authenticated: z.boolean() });
+const inboxSchema = z.object({
+  items: z.array(z.object({
+    id: z.number(), name: z.string(), contact: z.string(), message: z.string(), created_at: z.string(),
+  })),
+  next: z.number().nullable(),
+});
+export type Inbox = z.output<typeof inboxSchema>;
+
+export class PortfolioApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+async function requestApi(path: string, init?: RequestInit) {
+  const response = await fetch(`/api${path}`, { ...init, credentials: "same-origin" });
+  if (!response.ok) {
+    const error = await response.json().catch(() => null);
+    throw new PortfolioApiError(response.status,
+      typeof error?.detail === "string" ? error.detail : `Request failed (${response.status})`);
+  }
+  return response;
+}
+
+function jsonBody(method: string, data: unknown): RequestInit {
+  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) };
+}
+
+export async function fetchPortfolioContent(signal?: AbortSignal) {
+  return contentResponse.parse(await (await requestApi("/portfolio/content", signal ? { signal } : undefined)).json());
+}
+
+export function portfolioAssetUrl(key: AssetKey, version: string) {
+  const path = key === "portrait" ? "portrait" : `cv/${key.slice(3)}`;
+  return `/api/assets/${path}?v=${encodeURIComponent(version)}`;
+}
+
+export async function adminSession() {
+  return sessionSchema.parse(await (await requestApi("/admin/session")).json());
+}
+export async function adminLogin(password: string) {
+  await requestApi("/admin/login", jsonBody("POST", { password }));
+}
+export async function adminLogout() {
+  await requestApi("/admin/logout", { method: "POST" });
+}
+export async function adminSave(content: PortfolioContent, revision: number) {
+  const saved = await requestApi("/admin/content", jsonBody("PUT", { content: contentSchema.parse(content), revision }));
+  return contentResponse.parse(await saved.json());
+}
+export async function adminUpload(key: AssetKey, file: File) {
+  const limit = key === "portrait" ? uploadLimits.image : uploadLimits.pdf;
+  if (!file.size || file.size > limit) throw new Error(`Choose a nonempty file of at most ${limit / 1_000_000} MB.`);
+  const response = await requestApi(`/admin/assets/${key}`, {
+    method: "POST", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file,
+  });
+  return z.object({ key: assetKeys, etag }).parse(await response.json());
+}
+export async function adminSync() {
+  const response = await requestApi("/admin/sync-github", { method: "POST" });
+  return z.object({ repositories: z.number(), chunks: z.number() }).parse(await response.json());
+}
+export async function adminInbox(before?: number) {
+  const query = before ? `?before=${before}` : "";
+  return inboxSchema.parse(await (await requestApi(`/admin/contact-notes${query}`)).json());
+}
+export async function adminDeleteNote(id: number) {
+  await requestApi(`/admin/contact-notes/${id}`, { method: "DELETE" });
 }

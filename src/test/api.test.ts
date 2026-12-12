@@ -1,19 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   contactNoteSchema,
   fetchFeaturedProjects,
   streamChatMessage,
+  submitContactNote,
 } from "@/services/api";
 
 describe("portfolio services", () => {
-  it("returns clearly marked French samples when no GitHub username is set", async () => {
+  beforeEach(() => vi.stubEnv("VITE_API_BASE_URL", ""));
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  it("returns an unavailable result when no GitHub username is set", async () => {
     const result = await fetchFeaturedProjects("", "fr");
 
-    expect(result.source).toBe("sample");
-    expect(result.projects).toHaveLength(3);
-    expect(result.projects.every((project) => project.isSample)).toBe(true);
-    expect(result.projects[0]?.description).toContain("Exemple");
+    expect(result).toEqual({ projects: [], source: "unavailable" });
   });
 
   it("rejects contact notes with fewer than ten message characters", () => {
@@ -35,4 +35,59 @@ describe("portfolio services", () => {
     expect(streamed).toContain("retail budgeting and forecasting");
     expect(response.sources[0]?.href).toBe("#experience");
   });
+});
+describe("live portfolio API", () => {
+  const request = vi.fn<typeof fetch>();
+  beforeEach(() => {
+    vi.stubEnv("VITE_API_BASE_URL", "http://localhost:8000/");
+    vi.stubGlobal("fetch", request.mockReset());
+  });
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+  it("preserves all seven ordered cards", async () => {
+    const projects = Array.from({ length: 7 }, (_, i) => ({
+      name: String(i), description: "", language: null, topics: [], isSample: false,
+    }));
+    request.mockResolvedValue(Response.json(projects));
+    expect(await fetchFeaturedProjects(" HamzaAderdour ", "fr")).toEqual({ projects, source: "github" });
+    expect(request).toHaveBeenCalledWith("/api/projects/featured?username=HamzaAderdour");
+  });
+
+  it("returns no projects for malformed live cards", async () => {
+    request.mockResolvedValue(Response.json([{}]));
+    const result = await fetchFeaturedProjects("HamzaAderdour", "fr");
+    expect(result.projects).toEqual([]);
+  });
+
+  it("maps trimmed form fields and distinguishes persistence from offline preview", async () => {
+    const note = { name: " Test ", companyOrEmail: " Example ", message: "Hello portfolio!" };
+    request.mockResolvedValueOnce(new Response(null, { status: 201 }));
+    expect(await submitContactNote(note)).toEqual({ mode: "live" });
+    expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({
+      name: "Test", contact: "Example", message: note.message,
+    });
+    request.mockRejectedValueOnce(new TypeError("Offline"));
+    expect(await submitContactNote(note)).toEqual({ mode: "mock" });
+    request.mockResolvedValueOnce(new Response(null, { status: 422 }));
+    await expect(submitContactNote(note)).rejects.toThrow();
+  });
+
+  it("decodes split multibyte tokens and a terminal event without a newline", async () => {
+    const bytes = new TextEncoder().encode('{"type":"token","text":"été"}\n{"type":"sources","sources":[]}');
+    request.mockResolvedValue(new Response(new ReadableStream({
+      start(controller) {
+        for (const b of bytes) controller.enqueue(new Uint8Array([b]));
+        controller.close();
+      },
+    })));
+    const chunk = vi.fn();
+    expect(await streamChatMessage(" Test ", "fr", chunk)).toEqual({ sources: [] });
+    expect(chunk).toHaveBeenCalledWith("été");
+  });
+
+  it.each(['bad json', '{"type":"token","text":"hi"}', '{"type":"sources","sources":[]}\n{"type":"token","text":"late"}'])(
+    "rejects an invalid or incomplete stream", async (body) => {
+      request.mockResolvedValue(new Response(body));
+      await expect(streamChatMessage("Test", "en", vi.fn())).rejects.toThrow();
+    });
 });

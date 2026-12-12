@@ -1,33 +1,41 @@
 /** Editorial introduction, stack list, and verified contact actions.
  * Props: translated hero copy, stack labels, contact links, and assistant action.
  */
-import { useState } from "react";
-import { ArrowDownRight, Check, Copy, Linkedin, Mail, MessageSquareText, Phone } from "lucide-react";
+import { memo, useState } from "react";
+import {
+  ArrowDownRight,
+  Check,
+  Copy,
+  Github,
+  Linkedin,
+  Mail,
+  MessageSquareText,
+  Phone,
+} from "lucide-react";
 
+import { portfolioProfile, localAsset } from "@/lib/portfolio-profile";
 import { Button } from "@/components/ui/button";
 import type { PortfolioCopy } from "@/lib/portfolio-i18n";
 
 interface HeroSectionProps {
   copy: PortfolioCopy;
+  portraitUrl: string;
   email: string;
   phone: string;
   linkedinUrl: string;
+  githubUsername: string;
   onAsk: () => void;
 }
 
-const coreStack = [
-  "Python",
-  "FastAPI",
-  "Apache Kafka",
-  "Airflow",
-  "PostgreSQL",
-  "Qdrant",
-  "Anaplan",
-  "React",
-  "Docker",
-];
-
-export function HeroSection({ copy, email, phone, linkedinUrl, onAsk }: HeroSectionProps) {
+export const HeroSection = memo(function HeroSection({
+  copy,
+  portraitUrl,
+  email,
+  phone,
+  linkedinUrl,
+  githubUsername,
+  onAsk,
+}: HeroSectionProps) {
   const [copied, setCopied] = useState<"email" | "phone" | null>(null);
   const [copyFailed, setCopyFailed] = useState(false);
 
@@ -52,8 +60,9 @@ export function HeroSection({ copy, email, phone, linkedinUrl, onAsk }: HeroSect
             <span className="availability-dot" aria-hidden="true" />
             {copy.hero.availability}
           </p>
-          <p className="eyebrow hero-eyebrow">{copy.hero.eyebrow}</p>
-          <h1 className="hero-title" id="hero-title">{copy.hero.headline}</h1>
+          <h1 className="hero-title" id="hero-title">
+            {copy.hero.headline}
+          </h1>
           <p className="hero-subtitle">{copy.hero.subheadline}</p>
           <p className="hero-description">{copy.hero.introduction}</p>
 
@@ -64,25 +73,33 @@ export function HeroSection({ copy, email, phone, linkedinUrl, onAsk }: HeroSect
               <ArrowDownRight aria-hidden="true" />
             </Button>
             <Button
-              aria-label={email ? `Copy email ${email}` : copy.hero.emailUnavailable}
+              aria-label={email ? copy.hero.copyEmail : copy.hero.emailUnavailable}
               className="contact-copy-button"
               disabled={!email}
               onClick={() => void copyContact(email, "email")}
               variant="outline"
             >
               {copied === "email" ? <Check aria-hidden="true" /> : <Mail aria-hidden="true" />}
-              {copied === "email" ? copy.hero.copied : email ? copy.hero.copyEmail : copy.hero.emailUnavailable}
+              {copied === "email"
+                ? copy.hero.copied
+                : email
+                  ? copy.hero.copyEmail
+                  : copy.hero.emailUnavailable}
               {email && <Copy aria-hidden="true" className="copy-hint" />}
             </Button>
             <Button
-              aria-label={phone ? `Copy phone ${phone}` : copy.hero.phoneUnavailable}
+              aria-label={phone ? copy.hero.copyPhone : copy.hero.phoneUnavailable}
               className="contact-copy-button"
               disabled={!phone}
               onClick={() => void copyContact(phone, "phone")}
               variant="outline"
             >
               {copied === "phone" ? <Check aria-hidden="true" /> : <Phone aria-hidden="true" />}
-              {copied === "phone" ? copy.hero.copied : phone ? copy.hero.copyPhone : copy.hero.phoneUnavailable}
+              {copied === "phone"
+                ? copy.hero.copied
+                : phone
+                  ? copy.hero.copyPhone
+                  : copy.hero.phoneUnavailable}
               {phone && <Copy aria-hidden="true" className="copy-hint" />}
             </Button>
             {linkedinUrl ? (
@@ -93,9 +110,25 @@ export function HeroSection({ copy, email, phone, linkedinUrl, onAsk }: HeroSect
                 </a>
               </Button>
             ) : (
-              <Button aria-label={copy.hero.linkedinUnavailable} className="linkedin-button" disabled variant="ghost">
+              <Button
+                aria-label={copy.hero.linkedinUnavailable}
+                className="linkedin-button"
+                disabled
+                variant="ghost"
+              >
                 <Linkedin aria-hidden="true" />
                 <span>{copy.hero.linkedinUnavailable}</span>
+              </Button>
+            )}
+            {githubUsername && (
+              <Button asChild className="linkedin-button" variant="ghost">
+                <a
+                  href={`https://github.com/${encodeURIComponent(githubUsername)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Github aria-hidden="true" /> GitHub
+                </a>
               </Button>
             )}
           </div>
@@ -104,35 +137,25 @@ export function HeroSection({ copy, email, phone, linkedinUrl, onAsk }: HeroSect
           </p>
         </div>
 
-        <aside className="hero-aside" aria-label={copy.hero.focusLabel}>
-          <div className="aside-topline">
-            <span className="eyebrow">{copy.hero.focusLabel}</span>
-            <span className="mono-label">HA—01</span>
-          </div>
-          <div className="focus-list">
-            {copy.hero.focus.map((item, index) => (
-              <div className="focus-row" key={item}>
-                <span className="focus-index">0{index + 1}</span>
-                <span>{item}</span>
-                <ArrowDownRight aria-hidden="true" />
-              </div>
-            ))}
-          </div>
-          <a className="scroll-cue" href="#experience">
-            <span>{copy.hero.scrollCue}</span>
-            <ArrowDownRight aria-hidden="true" />
-          </a>
-        </aside>
-      </div>
-
-      <div className="stack-block">
-        <p className="eyebrow">{copy.hero.stackLabel}</p>
-        <div className="stack-list">
-          {coreStack.map((technology) => (
-            <span className="stack-tag" key={technology}>{technology}</span>
-          ))}
+        <div className="portrait-frame">
+          <span aria-hidden="true">HA</span>
+          {portraitUrl && (
+            <img
+              key={portraitUrl}
+              src={portraitUrl}
+              alt={copy.hero.headline}
+              onError={(event) => {
+                const bundled = localAsset(portfolioProfile.portrait);
+                if (bundled && event.currentTarget.getAttribute("src") !== bundled) {
+                  event.currentTarget.src = bundled;
+                } else {
+                  event.currentTarget.hidden = true;
+                }
+              }}
+            />
+          )}
         </div>
       </div>
     </section>
   );
-}
+});

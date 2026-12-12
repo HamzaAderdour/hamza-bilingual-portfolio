@@ -1,0 +1,25 @@
+name: Sync portfolio
+
+on:
+  schedule:
+    - cron: "30 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Sync featured GitHub repositories
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          ADMIN_SYNC_TOKEN: ${{ secrets.ADMIN_SYNC_TOKEN }}
+        run: |
+          : "${BACKEND_URL:?Missing BACKEND_URL}" "${ADMIN_SYNC_TOKEN:?Missing ADMIN_SYNC_TOKEN}"
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --request POST --header "X-Admin-Token: ${ADMIN_SYNC_TOKEN}" \
+            "${BACKEND_URL%/}/admin/sync-github")
+          echo "Portfolio sync returned HTTP ${status}"
+          [[ "$status" == 2?? ]]

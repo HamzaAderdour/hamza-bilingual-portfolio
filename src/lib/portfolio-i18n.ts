@@ -1,28 +1,21 @@
+import { portfolioContent } from "@/data/portfolio-content";
 export type Language = "en" | "fr";
-
 export const portfolioCopy = {
   en: {
     header: {
       navigationLabel: "Portfolio navigation",
       experience: "Experience",
       projects: "Projects",
-      ask: "Ask HamzaOS",
+      education: "Education",
+      ask: "Ask MiniMe",
       contact: "Contact",
       downloadCv: "Download CV",
-      cvUnavailable: "CV link not added yet",
+      cvUnavailable: "CV currently unavailable",
       languageLabel: "Choose language",
     },
     hero: {
-      availability: "Open to a final-year internship",
-      eyebrow: "Data & AI engineering · PFE candidate",
-      headline: "Hamza Aderdour",
-      subheadline: "Engineering data into decisions.",
-      introduction:
-        "I design dependable data platforms and practical AI systems — from real-time pipelines to decision-ready tools.",
-      focusLabel: "Working across",
-      focus: ["Data platforms", "Applied AI", "Decision systems"],
-      stackLabel: "Core stack",
-      askButton: "Ask HamzaOS",
+      ...portfolioContent.bio.en,
+      askButton: "Ask MiniMe",
       copyEmail: "Copy email",
       copyPhone: "Copy phone",
       emailUnavailable: "Email not added",
@@ -31,64 +24,38 @@ export const portfolioCopy = {
       copyFailed: "Copy unavailable",
       linkedin: "LinkedIn",
       linkedinUnavailable: "LinkedIn not added",
-      scrollCue: "Selected work",
     },
     experience: {
       eyebrow: "01 / Experience",
-      title: "Systems built for real work.",
-      description:
-        "Three applied projects across retail planning, connected cities, and cycling data — grounded in the tools and outcomes described here.",
-      askAbout: "Ask about this work",
-      items: [
-        {
-          number: "01",
-          title: "Retail budgeting & forecasting",
-          organization: "Givenchy · VISEO",
-          category: "EPM / Retail",
-          description:
-            "An Anaplan EPM model for retail budgeting and forecasting, bringing planning workflows into one structured decision model.",
-          stack: ["Anaplan", "EPM", "Budgeting", "Forecasting"],
-        },
-        {
-          number: "02",
-          title: "Smart City IoT pipeline",
-          organization: "Leyton",
-          category: "Streaming / IoT",
-          description:
-            "A real-time ingestion pipeline connecting Kafka, Airflow, Celery, Elasticsearch, FastAPI, and Docker for connected-city data.",
-          stack: ["Kafka", "Airflow", "Celery", "Elasticsearch", "FastAPI", "Docker"],
-        },
-        {
-          number: "03",
-          title: "AeroVelo cycling warehouse",
-          organization: "Nour SARL",
-          category: "Data warehouse / BI",
-          description:
-            "A PostgreSQL Bronze–Silver–Gold warehouse combining ERP and CRM sources, with a FastAPI service and React BI dashboard.",
-          stack: ["PostgreSQL", "FastAPI", "React", "ERP", "CRM"],
-        },
-      ],
+      title: "Professional Experience",
+      description: "My work spans retail planning, connected cities, and business intelligence.",
+      askAbout: "Ask MiniMe about this",
     },
     projects: {
       eyebrow: "02 / Open source",
-      title: "Selected repositories.",
-      description:
-        "A live view of public repositories when a GitHub profile is connected, with honest sample entries until then.",
+      title: "Personal Projects",
+      description: "Explore my architectures, models, and source code.",
       loading: "Loading repositories…",
-      sampleLabel: "Sample entry",
-      sampleNotice: "Sample entries are shown until Hamza’s public GitHub username is added.",
-      liveNotice: "Public repositories, sorted by recent activity.",
-      empty: "No public repositories were found for this profile yet.",
+      empty: "My projects are available on GitHub.",
       untagged: "Other",
       repository: "GitHub",
       demo: "Live demo",
       stars: "stars",
     },
+    education: {
+      degrees: portfolioContent.education.map((degree) => degree.en),
+      title: "My education",
+      groups: {
+        data: "Data Engineering",
+        ai: "Applied AI",
+        epm: "EPM & BI",
+        fullStack: "Full-Stack",
+      },
+    },
     contact: {
       eyebrow: "03 / Contact",
-      title: "Leave Hamza a direct note.",
-      description:
-        "Share the opportunity, team, or problem you have in mind. The message form is ready for a delivery endpoint.",
+      title: "Leave me a message",
+      description: "Share the opportunity, team, or problem you have in mind.",
       emailLabel: "Email",
       phoneLabel: "Phone",
       linkedinLabel: "LinkedIn",
@@ -96,23 +63,46 @@ export const portfolioCopy = {
       formName: "Name",
       formNamePlaceholder: "Your name",
       formCompany: "Company or email",
-      formCompanyPlaceholder: "Where should Hamza reply?",
+      formCompanyPlaceholder: "Where can I reach you?",
       formMessage: "Message",
       formMessagePlaceholder: "A few lines about the opportunity…",
       send: "Send note",
       sending: "Preparing note…",
-      previewNotice: "Preview only — this note is not delivered yet.",
-      success: "Your note is ready. Delivery is not connected in this preview.",
+      previewNotice: "Delivery could not be confirmed. Please contact me directly.",
+      success: "Your note has been saved.",
       invalid: "Check the fields and try again. Messages need at least 10 characters.",
       failure: "The note could not be prepared. Please try again.",
     },
     assistant: {
       eyebrow: "Portfolio assistant",
-      title: "HamzaOS",
-      description: "A focused guide to Hamza’s experience, projects, and engineering approach.",
-      welcome:
-        "Hi — I’m HamzaOS. Ask about the work, or choose a starting point below.",
+      title: "MiniMe",
+      description: "Ask MiniMe about Hamza’s work.",
+      welcome: "Hi — I’m MiniMe. Ask about Hamza’s work, or choose a starting point below.",
       starterLabel: "Start with",
+      interrupted: "The reply was interrupted. Please try again.",
+      follow: {
+        pfe: ["Which roles interest Hamza?", "What did Hamza study?", "Which languages does Hamza speak?"],
+        data: [
+          "How does AeroVelo integrate ERP and CRM?",
+          "How does the Smart City pipeline ingest events?",
+          "What does the BI dashboard show?",
+        ],
+        epm: [
+          "How did the Givenchy team use Scrum?",
+          "How does Anaplan support retail forecasting?",
+          "What was Hamza’s role at VISEO?",
+        ],
+        ai: [
+          "How does MiniMe retrieve evidence?",
+          "Which AI projects did Hamza build?",
+          "How does MiniMe select sources?",
+        ],
+        general: [
+          "When can Hamza start his PFE?",
+          "How does the Smart City pipeline work?",
+          "How does MiniMe retrieve evidence?",
+        ],
+      },
       prompts: [
         "HR summary",
         "Smart City IoT & AeroVelo architecture",
@@ -122,7 +112,7 @@ export const portfolioCopy = {
       aboutExperiencePrompt: "Explain {title} and its role in the portfolio.",
       inputPlaceholder: "Ask about experience, tools, or projects…",
       send: "Send message",
-      thinking: "Writing…",
+      thinking: "MiniMe is preparing a reply",
       sourceLabel: "Sources",
       sourceExperience: "Experience",
       sourceProfile: "Profile",
@@ -138,23 +128,16 @@ export const portfolioCopy = {
       navigationLabel: "Navigation du portfolio",
       experience: "Expériences",
       projects: "Projets",
-      ask: "Demander à HamzaOS",
+      education: "Formation",
+      ask: "Demander à MiniMe",
       contact: "Contact",
       downloadCv: "Télécharger le CV",
-      cvUnavailable: "Lien du CV à ajouter",
+      cvUnavailable: "CV actuellement indisponible",
       languageLabel: "Choisir la langue",
     },
     hero: {
-      availability: "Disponible pour un stage de fin d’études",
-      eyebrow: "Data & IA · Candidat PFE",
-      headline: "Hamza Aderdour",
-      subheadline: "Des données utiles aux décisions.",
-      introduction:
-        "Je conçois des plateformes data fiables et des systèmes d’IA pragmatiques — des flux temps réel aux outils d’aide à la décision.",
-      focusLabel: "Domaines de travail",
-      focus: ["Plateformes data", "IA appliquée", "Aide à la décision"],
-      stackLabel: "Technologies clés",
-      askButton: "Demander à HamzaOS",
+      ...portfolioContent.bio.fr,
+      askButton: "Demander à MiniMe",
       copyEmail: "Copier l’e-mail",
       copyPhone: "Copier le téléphone",
       emailUnavailable: "E-mail à ajouter",
@@ -163,64 +146,39 @@ export const portfolioCopy = {
       copyFailed: "Copie indisponible",
       linkedin: "LinkedIn",
       linkedinUnavailable: "LinkedIn à ajouter",
-      scrollCue: "Projets sélectionnés",
     },
     experience: {
       eyebrow: "01 / Expériences",
-      title: "Des systèmes pensés pour le terrain.",
+      title: "Mon parcours en entreprise",
       description:
-        "Trois projets appliqués autour de la planification retail, des villes connectées et des données cyclistes — avec les outils et résultats décrits ici.",
-      askAbout: "Parler de cette expérience",
-      items: [
-        {
-          number: "01",
-          title: "Budgets et prévisions retail",
-          organization: "Givenchy · VISEO",
-          category: "EPM / Retail",
-          description:
-            "Un modèle Anaplan EPM de budgétisation et de prévision retail, structurant les processus de planification dans un modèle de décision partagé.",
-          stack: ["Anaplan", "EPM", "Budgets", "Prévisions"],
-        },
-        {
-          number: "02",
-          title: "Pipeline IoT Smart City",
-          organization: "Leyton",
-          category: "Streaming / IoT",
-          description:
-            "Un pipeline d’ingestion temps réel reliant Kafka, Airflow, Celery, Elasticsearch, FastAPI et Docker pour les données de ville connectée.",
-          stack: ["Kafka", "Airflow", "Celery", "Elasticsearch", "FastAPI", "Docker"],
-        },
-        {
-          number: "03",
-          title: "Entrepôt cycliste AeroVelo",
-          organization: "Nour SARL",
-          category: "Entrepôt de données / BI",
-          description:
-            "Un entrepôt PostgreSQL Bronze–Silver–Gold réunissant des sources ERP et CRM, avec une API FastAPI et un tableau de bord BI sous React.",
-          stack: ["PostgreSQL", "FastAPI", "React", "ERP", "CRM"],
-        },
-      ],
+        "Mes missions relient planification retail, villes connectées et informatique décisionnelle.",
+      askAbout: "Demander à MiniMe",
     },
     projects: {
       eyebrow: "02 / Open source",
-      title: "Dépôts sélectionnés.",
-      description:
-        "Les dépôts publics s’affichent dès qu’un profil GitHub est renseigné ; des exemples clairement signalés sont utilisés d’ici là.",
+      title: "Projets personnels",
+      description: "Découvrez mes architectures, mes modèles et mon code source.",
       loading: "Chargement des dépôts…",
-      sampleLabel: "Exemple",
-      sampleNotice: "Des exemples sont affichés en attendant le nom d’utilisateur GitHub public de Hamza.",
-      liveNotice: "Dépôts publics triés par activité récente.",
-      empty: "Aucun dépôt public trouvé pour ce profil pour le moment.",
+      empty: "Retrouvez mes projets sur GitHub.",
       untagged: "Autre",
       repository: "GitHub",
       demo: "Démo en ligne",
       stars: "étoiles",
     },
+    education: {
+      degrees: portfolioContent.education.map((degree) => degree.fr),
+      title: "Ma formation",
+      groups: {
+        data: "Ingénierie des données",
+        ai: "IA appliquée",
+        epm: "EPM et BI",
+        fullStack: "Full-stack",
+      },
+    },
     contact: {
       eyebrow: "03 / Contact",
-      title: "Laissez un mot directement à Hamza.",
-      description:
-        "Décrivez l’opportunité, l’équipe ou le sujet à explorer. Le formulaire est prêt à être relié à un service d’envoi.",
+      title: "Laissez-moi un message",
+      description: "Décrivez l’opportunité, l’équipe ou le sujet à explorer.",
       emailLabel: "E-mail",
       phoneLabel: "Téléphone",
       linkedinLabel: "LinkedIn",
@@ -228,23 +186,51 @@ export const portfolioCopy = {
       formName: "Nom",
       formNamePlaceholder: "Votre nom",
       formCompany: "Entreprise ou e-mail",
-      formCompanyPlaceholder: "Où Hamza peut-il répondre ?",
+      formCompanyPlaceholder: "Où puis-je vous répondre ?",
       formMessage: "Message",
       formMessagePlaceholder: "Quelques lignes sur l’opportunité…",
       send: "Envoyer le message",
       sending: "Préparation du message…",
-      previewNotice: "Aperçu uniquement — ce message n’est pas encore envoyé.",
-      success: "Votre message est prêt. L’envoi n’est pas relié dans cet aperçu.",
+      previewNotice: "L’envoi reste à confirmer. Vous pouvez me contacter directement.",
+      success: "Votre message a été enregistré.",
       invalid: "Vérifiez les champs. Le message doit contenir au moins 10 caractères.",
       failure: "Le message n’a pas pu être préparé. Réessayez.",
     },
     assistant: {
       eyebrow: "Assistant du portfolio",
-      title: "HamzaOS",
-      description: "Un guide ciblé des expériences, projets et méthodes d’ingénierie de Hamza.",
+      title: "MiniMe",
+      description: "Posez vos questions à MiniMe sur le parcours de Hamza.",
       welcome:
-        "Bonjour — je suis HamzaOS. Posez une question sur les projets ou choisissez un sujet ci-dessous.",
+        "Bonjour — je suis MiniMe. Posez une question sur les projets ou choisissez un sujet ci-dessous.",
       starterLabel: "Pour commencer",
+      interrupted: "La réponse a été interrompue. Vous pouvez réessayer.",
+      follow: {
+        pfe: [
+          "Quels postes intéressent Hamza ?",
+          "Quelle est votre formation ?",
+          "Quelles langues parle Hamza ?",
+        ],
+        data: [
+          "Comment AeroVelo intègre-t-il les données ERP et CRM ?",
+          "Comment le pipeline Smart City ingère-t-il les événements ?",
+          "Que montre le tableau de bord BI ?",
+        ],
+        epm: [
+          "Comment l’équipe Givenchy utilisait-elle Scrum ?",
+          "Comment Anaplan facilite-t-il les prévisions retail ?",
+          "Quel était votre rôle chez VISEO ?",
+        ],
+        ai: [
+          "Comment MiniMe retrouve-t-il les documents ?",
+          "Quels projets IA Hamza a-t-il réalisés ?",
+          "Comment MiniMe sélectionne-t-il ses sources ?",
+        ],
+        general: [
+          "Quand Hamza peut-il commencer son PFE ?",
+          "Comment fonctionne le pipeline Smart City ?",
+          "Comment MiniMe retrouve-t-il les documents ?",
+        ],
+      },
       prompts: [
         "Résumé pour les RH",
         "Architecture Smart City IoT & AeroVelo",
@@ -254,7 +240,7 @@ export const portfolioCopy = {
       aboutExperiencePrompt: "Présente {title} et son rôle dans le portfolio.",
       inputPlaceholder: "Question sur les expériences, outils ou projets…",
       send: "Envoyer le message",
-      thinking: "Rédaction…",
+      thinking: "MiniMe prépare une réponse",
       sourceLabel: "Sources",
       sourceExperience: "Expériences",
       sourceProfile: "Profil",
@@ -266,5 +252,8 @@ export const portfolioCopy = {
     },
   },
 } as const;
-
-export type PortfolioCopy = (typeof portfolioCopy)[Language];
+type TextShape<T> = T extends string ? string
+  : T extends readonly (infer Entry)[] ? readonly TextShape<Entry>[]
+  : T extends object ? { [Key in keyof T]: TextShape<T[Key]> }
+  : T;
+export type PortfolioCopy = TextShape<(typeof portfolioCopy)[Language]>;

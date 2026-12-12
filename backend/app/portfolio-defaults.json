@@ -1,0 +1,159 @@
+{
+  "email": "hamza.aderdour.2003@gmail.com",
+  "phone": "+212 668 807 808",
+  "linkedinUrl": "https://www.linkedin.com/in/hamza-aderdour-098b0529a",
+  "skills": [
+    {
+      "name": "Anaplan",
+      "icon": "anaplan",
+      "color": "#0a2f46",
+      "en": "Retail budgeting, forecasts and EPM modelling.",
+      "fr": "Budgétisation retail, prévisions et modélisation EPM."
+    },
+    {
+      "name": "Qdrant",
+      "icon": "qdrant",
+      "color": "#DC244C",
+      "en": "Vector search for retrieval-augmented generation.",
+      "fr": "Recherche vectorielle pour la génération augmentée par récupération."
+    },
+    {
+      "name": "Python",
+      "icon": "python",
+      "color": "#3776AB",
+      "en": "Data processing and automation.",
+      "fr": "Traitement des données et automatisation."
+    },
+    {
+      "name": "Apache Kafka",
+      "icon": "apachekafka",
+      "color": "#231F20",
+      "en": "Event streaming and real-time ingestion.",
+      "fr": "Diffusion d’événements et ingestion temps réel."
+    },
+    {
+      "name": "Apache Airflow",
+      "icon": "apacheairflow",
+      "color": "#017CEE",
+      "en": "Scheduling and orchestration for data pipelines.",
+      "fr": "Planification et orchestration des pipelines."
+    },
+    {
+      "name": "PostgreSQL",
+      "icon": "postgresql",
+      "color": "#4169E1",
+      "en": "Relational modelling and analytics with SQL.",
+      "fr": "Modélisation relationnelle et analyse SQL."
+    },
+    {
+      "name": "Gemini",
+      "icon": "googlegemini",
+      "color": "#5369E5",
+      "en": "Embeddings and generation for retrieval applications.",
+      "fr": "Embeddings et génération pour la recherche documentaire."
+    },
+    {
+      "name": "FastAPI",
+      "icon": "fastapi",
+      "color": "#009688",
+      "en": "Typed asynchronous APIs for data products.",
+      "fr": "API asynchrones typées pour les produits data."
+    },
+    {
+      "name": "TypeScript",
+      "icon": "typescript",
+      "color": "#3178C6",
+      "en": "Type-safe web applications and API integration.",
+      "fr": "Applications web typées et intégration d’API."
+    },
+    {
+      "name": "React",
+      "icon": "react",
+      "color": "#087EA4",
+      "en": "Interactive dashboards and web interfaces.",
+      "fr": "Tableaux de bord interactifs et interfaces web."
+    },
+    {
+      "name": "Docker",
+      "icon": "docker",
+      "color": "#2496ED",
+      "en": "Reproducible development and deployment.",
+      "fr": "Environnements reproductibles de développement et déploiement."
+    }
+  ],
+  "education": [
+    {
+      "en": {
+        "period": "2024 – Present",
+        "school": "FST El Mohammedia",
+        "name": "Engineering cycle in Data Science and Computer Science"
+      },
+      "fr": {
+        "period": "2024 – Présent",
+        "school": "FST El Mohammedia",
+        "name": "Cycle ingénieur en science des données et informatique"
+      }
+    },
+    {
+      "en": {
+        "period": "2023 – 2024",
+        "school": "FST Béni Mellal",
+        "name": "Bachelor’s in Science and Computer Techniques"
+      },
+      "fr": {
+        "period": "2023 – 2024",
+        "school": "FST Béni Mellal",
+        "name": "Licence en sciences et techniques, informatique"
+      }
+    },
+    {
+      "en": {
+        "period": "2021 – 2023",
+        "school": "FST Béni Mellal",
+        "name": "DEUST in Mathematics, Computer Science, Physics, and Chemistry"
+      },
+      "fr": {
+        "period": "2021 – 2023",
+        "school": "FST Béni Mellal",
+        "name": "DEUST en mathématiques, informatique, physique et chimie"
+      }
+    }
+  ],
+  "languages": [
+    {
+      "id": "arabic",
+      "name_fr": "Arabe",
+      "name_en": "Arabic",
+      "level_fr": "Langue maternelle",
+      "level_en": "Native"
+    },
+    {
+      "id": "french",
+      "name_fr": "Français",
+      "name_en": "French",
+      "level_fr": "Courant (B2)",
+      "level_en": "Fluent (B2)"
+    },
+    {
+      "id": "english",
+      "name_fr": "Anglais",
+      "name_en": "English",
+      "level_fr": "Professionnel (B2)",
+      "level_en": "Professional (B2)"
+    }
+  ],
+  "bio": {
+    "en": {
+      "headline": "Hamza Aderdour",
+      "introduction": "I design dependable data platforms and practical AI systems — from real-time pipelines to decision-ready tools.",
+      "availability": "Jan/Feb 2027 — 6-Month PFE",
+      "subheadline": "Data Engineering, AI & EPM"
+    },
+    "fr": {
+      "headline": "Hamza Aderdour",
+      "introduction": "Je conçois des plateformes data fiables et des systèmes d’IA pragmatiques — des flux temps réel aux outils d’aide à la décision.",
+      "availability": "Janv./févr. 2027 — PFE de 6 mois",
+      "subheadline": "Data Engineering, IA et EPM"
+    }
+  }
+}

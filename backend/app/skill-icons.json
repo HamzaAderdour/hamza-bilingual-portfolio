@@ -1,0 +1,124 @@
+[
+  {
+    "category": "Programming Languages",
+    "icons": [
+      {"key": "python", "label": "Python", "aliases": [], "color": "#3776AB", "asset": "/icons/python.svg"},
+      {"key": "sql", "label": "SQL", "aliases": [], "color": "#526479", "asset": "/icons/sql.svg"},
+      {"key": "java", "label": "Java", "aliases": [], "color": "#EA2D2E", "asset": "/icons/java.svg"},
+      {"key": "typescript", "label": "TypeScript", "aliases": [], "color": "#3178C6", "asset": "/icons/typescript.svg"},
+      {"key": "javascript", "label": "JavaScript", "aliases": ["JS"], "color": "#F7DF1E", "asset": "/icons/javascript.svg"},
+      {"key": "r", "label": "R", "aliases": [], "color": "#276DC3", "asset": "/icons/r.svg"},
+      {"key": "gnubash", "label": "Bash", "aliases": ["bash", "shell"], "color": "#4EAA25", "asset": "/icons/gnubash.svg"},
+      {"key": "scala", "label": "Scala", "aliases": [], "color": "#DC322F", "asset": "/icons/scala.svg"},
+      {"key": "go", "label": "Go", "aliases": ["golang"], "color": "#00ADD8", "asset": "/icons/go.svg"},
+      {"key": "cplusplus", "label": "C++", "aliases": ["cpp"], "color": "#00599C", "asset": "/icons/cplusplus.svg"},
+      {"key": "csharp", "label": "C#", "aliases": ["csharp", "dotnet"], "color": "#68217A", "asset": "/icons/csharp.svg"}
+    ]
+  },
+  {
+    "category": "Data Engineering & Streaming",
+    "icons": [
+      {"key": "apachekafka", "label": "Apache Kafka", "aliases": ["kafka"], "color": "#231F20", "asset": "/icons/apachekafka.svg"},
+      {"key": "apacheairflow", "label": "Apache Airflow", "aliases": ["airflow"], "color": "#017CEE", "asset": "/icons/apacheairflow.svg"},
+      {"key": "apachespark", "label": "Apache Spark", "aliases": ["spark"], "color": "#E25A1C", "asset": "/icons/apachespark.svg"},
+      {"key": "dbt", "label": "dbt", "aliases": [], "color": "#FF694B", "asset": "/icons/dbt.svg"},
+      {"key": "celery", "label": "Celery", "aliases": [], "color": "#37814A", "asset": "/icons/celery.svg"},
+      {"key": "dagster", "label": "Dagster", "aliases": [], "color": "#4F43DD", "asset": "/icons/dagster.svg"},
+      {"key": "apachehadoop", "label": "Apache Hadoop", "aliases": ["hadoop"], "color": "#66CCFF", "asset": "/icons/apachehadoop.svg"},
+      {"key": "snowflake", "label": "Snowflake", "aliases": [], "color": "#29B5E8", "asset": "/icons/snowflake.svg"},
+      {"key": "databricks", "label": "Databricks", "aliases": [], "color": "#FF3621", "asset": "/icons/databricks.svg"},
+      {"key": "apacheflink", "label": "Apache Flink", "aliases": ["flink"], "color": "#E6526F", "asset": "/icons/apacheflink.svg"}
+    ]
+  },
+  {
+    "category": "AI, ML & LLMs",
+    "icons": [
+      {"key": "pytorch", "label": "PyTorch", "aliases": [], "color": "#EE4C2C", "asset": "/icons/pytorch.svg"},
+      {"key": "tensorflow", "label": "TensorFlow", "aliases": [], "color": "#FF6F00", "asset": "/icons/tensorflow.svg"},
+      {"key": "scikitlearn", "label": "Scikit-learn", "aliases": ["sklearn"], "color": "#F7931E", "asset": "/icons/scikitlearn.svg"},
+      {"key": "huggingface", "label": "Hugging Face", "aliases": ["hf"], "color": "#FFD21E", "asset": "/icons/huggingface.svg"},
+      {"key": "langchain", "label": "LangChain", "aliases": [], "color": "#1C3C3C", "asset": "/icons/langchain.svg"},
+      {"key": "openai", "label": "OpenAI", "aliases": ["chatgpt", "gpt"], "color": "#000000", "asset": "/icons/openai.svg"},
+      {"key": "googlegemini", "label": "Google Gemini", "aliases": ["gemini"], "color": "#8E75B2", "asset": "/icons/googlegemini.svg"},
+      {"key": "groq", "label": "Groq", "aliases": [], "color": "#F54F35", "asset": "/icons/groq.svg"},
+      {"key": "xgboost", "label": "XGBoost", "aliases": [], "color": "#0068C7", "asset": "/icons/xgboost.png"},
+      {"key": "pandas", "label": "Pandas", "aliases": [], "color": "#150458", "asset": "/icons/pandas.svg"},
+      {"key": "numpy", "label": "NumPy", "aliases": [], "color": "#013243", "asset": "/icons/numpy.svg"},
+      {"key": "jupyter", "label": "Jupyter", "aliases": [], "color": "#F37626", "asset": "/icons/jupyter.svg"},
+      {"key": "opencv", "label": "OpenCV", "aliases": [], "color": "#5C3EE8", "asset": "/icons/opencv.svg"}
+    ]
+  },
+  {
+    "category": "Databases & Search",
+    "icons": [
+      {"key": "postgresql", "label": "PostgreSQL", "aliases": ["postgres"], "color": "#4169E1", "asset": "/icons/postgresql.svg"},
+      {"key": "neon", "label": "Neon", "aliases": [], "color": "#00E599", "asset": "/icons/neon.svg"},
+      {"key": "qdrant", "label": "Qdrant", "aliases": [], "color": "#DC244C", "asset": "/icons/qdrant.svg"},
+      {"key": "elasticsearch", "label": "Elasticsearch", "aliases": ["elastic"], "color": "#005571", "asset": "/icons/elasticsearch.svg"},
+      {"key": "redis", "label": "Redis", "aliases": [], "color": "#FF4438", "asset": "/icons/redis.svg"},
+      {"key": "mongodb", "label": "MongoDB", "aliases": ["mongo"], "color": "#47A248", "asset": "/icons/mongodb.svg"},
+      {"key": "mysql", "label": "MySQL", "aliases": [], "color": "#4479A1", "asset": "/icons/mysql.svg"},
+      {"key": "sqlite", "label": "SQLite", "aliases": [], "color": "#003B57", "asset": "/icons/sqlite.svg"},
+      {"key": "minio", "label": "MinIO", "aliases": [], "color": "#C72E49", "asset": "/icons/minio.svg"},
+      {"key": "clickhouse", "label": "ClickHouse", "aliases": [], "color": "#FFCC01", "asset": "/icons/clickhouse.svg"}
+    ]
+  },
+  {
+    "category": "BI, EPM & Analytics",
+    "icons": [
+      {"key": "anaplan", "label": "Anaplan", "aliases": [], "color": "#0A2F46", "asset": "/icons/anaplan.svg"},
+      {"key": "powerbi", "label": "Power BI", "aliases": ["powerbi"], "color": "#E8A900", "asset": "/icons/powerbi.svg"},
+      {"key": "tableau", "label": "Tableau", "aliases": [], "color": "#1F447E", "asset": "/icons/tableau.svg"},
+      {"key": "looker", "label": "Looker", "aliases": [], "color": "#4285F4", "asset": "/icons/looker.svg"},
+      {"key": "apachesuperset", "label": "Apache Superset", "aliases": ["superset"], "color": "#20A6C9", "asset": "/icons/apachesuperset.svg"},
+      {"key": "microsoftexcel", "label": "Excel", "aliases": ["excel"], "color": "#217346", "asset": "/icons/microsoftexcel.svg"},
+      {"key": "camunda", "label": "Camunda", "aliases": ["bpmn"], "color": "#FC5D0D", "asset": "/icons/camunda.svg"}
+    ]
+  },
+  {
+    "category": "Backend & APIs",
+    "icons": [
+      {"key": "fastapi", "label": "FastAPI", "aliases": [], "color": "#009688", "asset": "/icons/fastapi.svg"},
+      {"key": "springboot", "label": "Spring Boot", "aliases": ["spring"], "color": "#6DB33F", "asset": "/icons/springboot.svg"},
+      {"key": "nodedotjs", "label": "Node.js", "aliases": ["node", "nodejs"], "color": "#5FA04E", "asset": "/icons/nodedotjs.svg"},
+      {"key": "express", "label": "Express", "aliases": ["expressjs"], "color": "#000000", "asset": "/icons/express.svg"},
+      {"key": "nestjs", "label": "NestJS", "aliases": ["nest"], "color": "#E0234E", "asset": "/icons/nestjs.svg"},
+      {"key": "graphql", "label": "GraphQL", "aliases": [], "color": "#E10098", "asset": "/icons/graphql.svg"},
+      {"key": "rabbitmq", "label": "RabbitMQ", "aliases": [], "color": "#FF6600", "asset": "/icons/rabbitmq.svg"},
+      {"key": "keycloak", "label": "Keycloak", "aliases": [], "color": "#4D4D4D", "asset": "/icons/keycloak.svg"},
+      {"key": "pydantic", "label": "Pydantic", "aliases": [], "color": "#E92063", "asset": "/icons/pydantic.svg"}
+    ]
+  },
+  {
+    "category": "Frontend & UI",
+    "icons": [
+      {"key": "react", "label": "React", "aliases": [], "color": "#61DAFB", "asset": "/icons/react.svg"},
+      {"key": "nextdotjs", "label": "Next.js", "aliases": ["next", "nextjs"], "color": "#000000", "asset": "/icons/nextdotjs.svg"},
+      {"key": "angular", "label": "Angular", "aliases": [], "color": "#0F0F11", "asset": "/icons/angular.svg"},
+      {"key": "vuedotjs", "label": "Vue", "aliases": ["vuejs"], "color": "#4FC08D", "asset": "/icons/vuedotjs.svg"},
+      {"key": "tailwindcss", "label": "Tailwind CSS", "aliases": ["tailwind"], "color": "#06B6D4", "asset": "/icons/tailwindcss.svg"},
+      {"key": "vite", "label": "Vite", "aliases": [], "color": "#646CFF", "asset": "/icons/vite.svg"},
+      {"key": "html5", "label": "HTML5", "aliases": ["html"], "color": "#E34F26", "asset": "/icons/html5.svg"},
+      {"key": "css3", "label": "CSS3", "aliases": ["css"], "color": "#3D8FC6", "asset": "/icons/css3.svg"},
+      {"key": "figma", "label": "Figma", "aliases": [], "color": "#F24E1E", "asset": "/icons/figma.svg"}
+    ]
+  },
+  {
+    "category": "Cloud, DevOps & Tooling",
+    "icons": [
+      {"key": "docker", "label": "Docker", "aliases": [], "color": "#2496ED", "asset": "/icons/docker.svg"},
+      {"key": "kubernetes", "label": "Kubernetes", "aliases": ["k8s"], "color": "#326CE5", "asset": "/icons/kubernetes.svg"},
+      {"key": "amazonwebservices", "label": "AWS", "aliases": ["amazon web services", "aws"], "color": "#FF9900", "asset": "/icons/amazonwebservices.svg"},
+      {"key": "googlecloud", "label": "GCP", "aliases": ["google cloud", "gcp"], "color": "#4285F4", "asset": "/icons/googlecloud.svg"},
+      {"key": "azure", "label": "Azure", "aliases": ["microsoft azure"], "color": "#0089D6", "asset": "/icons/azure.svg"},
+      {"key": "git", "label": "Git", "aliases": [], "color": "#F05032", "asset": "/icons/git.svg"},
+      {"key": "github", "label": "GitHub", "aliases": [], "color": "#181717", "asset": "/icons/github.svg"},
+      {"key": "githubactions", "label": "GitHub Actions", "aliases": ["actions", "ci"], "color": "#2088FF", "asset": "/icons/githubactions.svg"},
+      {"key": "linux", "label": "Linux", "aliases": [], "color": "#FCC624", "asset": "/icons/linux.svg"},
+      {"key": "terraform", "label": "Terraform", "aliases": [], "color": "#844FBA", "asset": "/icons/terraform.svg"},
+      {"key": "nginx", "label": "Nginx", "aliases": [], "color": "#009639", "asset": "/icons/nginx.svg"},
+      {"key": "vercel", "label": "Vercel", "aliases": [], "color": "#000000", "asset": "/icons/vercel.svg"},
+      {"key": "render", "label": "Render", "aliases": [], "color": "#000000", "asset": "/icons/render.svg"}
+    ]
+  }
+]

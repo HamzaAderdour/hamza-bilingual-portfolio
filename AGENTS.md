@@ -1,33 +1,26 @@
-<!-- LOVABLE:BEGIN -->
-> [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
+# AGENTS.md — MiniMe AI Portfolio Monorepo
 
-## What Lovable manages
+## Architecture & Stack
+- **Frontend (`/src` — root package.json):** TanStack Start + React + TypeScript + Tailwind CSS + shadcn/ui + Zod.
+  - Read `FRONTEND_ARCHITECTURE.md` before touching any frontend file.
+  - All API calls and Zod schemas live exclusively in `src/services/api.ts` using `VITE_API_BASE_URL`.
+- **Backend (`/backend` — Python 3.12 + `uv`):** FastAPI (async), Neon PostgreSQL (`asyncpg` / SQLAlchemy async), Qdrant Cloud (`qdrant-client`), Groq (`openai/gpt-oss-120b`) primary inference + Gemini Flash fallback.
+- **GitHub Source of Truth:** 7 public repositories on `HamzaAderdour` tagged `portfolio-featured` (`featured_order` 1–7) containing `portfolio.json` and `README.md`.
 
-Rules outside this block are the project's own. Change the pieces below in
-Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
-connected, `send_message` asks Lovable to do it; otherwise ask the user to
-use the editor.
+## Exact API Contract (Frontend <-> Backend)
+1. `GET /projects/featured?username=HamzaAderdour` -> Returns JSON matching `FeaturedProject[]` in `src/services/api.ts` sorted by `featured_order`.
+2. `POST /assistant/stream` -> Accepts `{ "message": str, "language": "fr" | "en" }`, returns `application/x-ndjson` stream emitting `{"type": "token", "text": "..."}` lines followed by `{"type": "sources", "sources": [...]}`.
+3. `POST /contact-notes` -> Validates `{ "name": 2..80, "contact": 3..120, "message": 10..1200 }`, persists to Neon PostgreSQL, and dispatches an async email alert via `BackgroundTasks`.
+4. `POST /admin/sync-github` -> Protected by `X-Admin-Token`; fetches `portfolio-featured` repos + `portfolio.json` + `README.md` from GitHub, upserts structured metadata into Neon PostgreSQL, and refreshes Markdown-chunked vectors in Qdrant Cloud.
 
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
-- **Generated files.** Do not edit a file whose header says it is automatically
-  generated.
-- **AI gateway.** Keep model calls on Lovable's gateway, and keep
-  `LOVABLE_API_KEY` out of browser code.
-- **Connectors.** Lovable provides native connectors. `list_connectors` shows
-  which are enabled; `add_connector` only returns the dashboard link. When a
-  connector is enabled, calls go through the connector gateway and need
-  `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
-  own key and store it in Secrets.
-- **Secrets.** Lovable manages them. Do not put secret values in the repo.
-<!-- LOVABLE:END -->
+## Core Commands
+- Frontend dev: `npm run dev`
+- Frontend tests & typecheck: `npm test` and `npx tsc --noEmit`
+- Backend dev: `cd backend && uv run uvicorn app.main:app --reload --port 8000`
+- Backend tests: `cd backend && uv run pytest`
 
-## Portfolio structure
-- Keep `/` as one bilingual portfolio page; translations belong in `portfolio-i18n.ts`, verified identity details in `portfolio-profile.ts`, and external/mock data calls in `services/api.ts` so the UI stays independent of endpoints.
+## Engineering & Verification Rules
+1. Always start multi-file tasks in `/plan` mode and write/update `PLANS.md` before generating code.
+2. Never put API keys, database URLs, or secrets in frontend code or commit `.env` files.
+3. Never log submitted contact message bodies or PII in server logs.
+4. Before finishing any task, run frontend Vitest/typechecks, backend pytest, and verify live rendering via Playwright MCP with zero console/network errors.
