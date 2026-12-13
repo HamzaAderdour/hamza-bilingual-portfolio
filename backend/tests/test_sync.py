@@ -131,11 +131,12 @@ async def test_cover_service_failure():
             await sync.cover_url(client, "owner/repo", "abc", "../outside.jpg")
 
 
-@pytest.mark.parametrize("demo_url,expected", [
-    ("https://meethamza.cv", "https://meethamza.cv/"),
-    (None, "https://original.example"),
+@pytest.mark.parametrize("demo_fields,expected", [
+    pytest.param({"demo_url": "https://meethamza.cv"}, "https://meethamza.cv/", id="override"),
+    pytest.param({}, "https://original.example", id="omitted"),
+    pytest.param({"demo_url": None}, None, id="explicit-null"),
 ])
-async def test_manifest_demo_overrides_repository_homepage(demo_url, expected):
+async def test_manifest_demo_url_resolution(demo_fields, expected):
     from base64 import b64encode
     from pathlib import Path
 
@@ -144,7 +145,7 @@ async def test_manifest_demo_overrides_repository_homepage(demo_url, expected):
     assert manifest.category == "personal"
     assert manifest.cover_image == "docs/portfolio-cover.png"
     assert (manifest_path.parent / manifest.cover_image).is_file()
-    data = manifest.model_dump(mode="json") | {"demo_url": demo_url}
+    data = manifest.model_dump(mode="json", exclude={"demo_url"}) | demo_fields
     repo = {
         "name": "hamza-bilingual-portfolio", "full_name": "owner/hamza-bilingual-portfolio",
         "private": False, "topics": ["portfolio-featured"], "default_branch": "main", "id": 8,
@@ -174,6 +175,9 @@ async def test_manifest_demo_overrides_repository_homepage(demo_url, expected):
     ) as github:
         runtime = SimpleNamespace(settings=SimpleNamespace(github_username="owner"), github=github)
         (row, _), = await sync.fetch_repositories(runtime)
-    assert row["card"]["demoUrl"] == expected
+    if expected is None:
+        assert "demoUrl" not in row["card"]
+    else:
+        assert row["card"]["demoUrl"] == expected
     assert row["cover_image_url"].endswith("/revision/docs/portfolio-cover.png")
     assert row["manifest"]["featured_order"] == 0

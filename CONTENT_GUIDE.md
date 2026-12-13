@@ -9,4 +9,6 @@
 8. Run `python3 scripts/publish-portfolio-covers.py` with GitHub CLI logged in and `ADMIN_SYNC_TOKEN` available in the environment. Set `BACKEND_URL` when targeting a deployed backend.
 9. Rebuild after local asset changes. GitHub metadata and covers refresh after sync.
 
-Featured repositories need the `portfolio-featured` topic and a unique, nonnegative `featured_order`. Lower numbers appear first. Set `cover_image` to a repo-relative image path and `demo_url` to an HTTP(S) demo URL. Covers render at 16:9.
+Featured repositories need the `portfolio-featured` topic and a unique, nonnegative `featured_order`. Lower numbers appear first. Set `cover_image` to a repo-relative image path. Covers render at 16:9.
+
+Set `demo_url` to an HTTP(S) URL to override the GitHub homepage. Omit the field to use the homepage, or set it to `null` to hide the Live Demo button.
