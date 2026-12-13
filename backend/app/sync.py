@@ -130,7 +130,7 @@ async def fetch_repositories(runtime):
             )
             if manifest.demo_url is not None:
                 card["demoUrl"] = str(manifest.demo_url)
-            elif re.match(r"^https?://", repo["homepage"] or ""):
+            elif "demo_url" not in manifest.model_fields_set and re.match(r"^https?://", repo["homepage"] or ""):
                 card["demoUrl"] = repo["homepage"]
             row = dict(
                 id=repo["id"],
