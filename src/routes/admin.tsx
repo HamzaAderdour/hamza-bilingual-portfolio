@@ -1,6 +1,7 @@
+import { skillCategories, skillCategoryIds } from "@/lib/skill-categories";
 import { SkillIconPicker } from "@/components/skill-icon-picker";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -267,31 +268,74 @@ function RowActions<T>({ items, index, replace }: { items: T[]; index: number; r
   </div>;
 }
 
+function SkillEditors({ skills, setSkills }: {
+  skills: PortfolioContent["skills"];
+  setSkills: (skills: PortfolioContent["skills"]) => void;
+}) {
+  const labelPrefix = useId();
+  return (
+    <section className="admin-skills" aria-labelledby="admin-skills-title">
+      <h3 id="admin-skills-title">Skills / Compétences</h3>
+      {skillCategoryIds.map((category, groupIndex) => {
+        const group = skills.filter((skill) => skill.category === category);
+        const elsewhere = skills.filter((skill) => skill.category !== category);
+        const replace = (items: typeof skills) => setSkills([...elsewhere, ...items]);
+        return (
+          <details className="admin-skill-category" open={groupIndex === 0} key={category}>
+            <summary>
+              <span>{skillCategories[category].en} <span lang="fr">/ {skillCategories[category].fr}</span></span>
+              <span>{group.length}</span>
+            </summary>
+            <div className="admin-skill-entries">
+              {group.map((skill, index) => {
+                const categoryLabel = [labelPrefix, category, index].join("-");
+                const edit = (patch: Partial<typeof skill>) => replace(
+                  group.map((item, position) => position === index ? { ...item, ...patch } : item),
+                );
+                return (
+                  <fieldset className="admin-group" key={index}>
+                    <legend>{skill.name || "New skill"}</legend>
+                    <div className="admin-grid">
+                      <Field name="Label" required value={skill.name} onChange={(name) => edit({ name })} />
+                      <label>
+                        <span id={categoryLabel}>Category / Catégorie</span>
+                        <select aria-labelledby={categoryLabel} value={category} onChange={(event) => {
+                          const next = skillCategoryIds.find((id) => id === event.currentTarget.value);
+                          if (next) edit({ category: next });
+                        }}>
+                          {skillCategoryIds.map((id) => (
+                            <option value={id} key={id}>{skillCategories[id].en} / {skillCategories[id].fr}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <SkillIconPicker icon={skill.icon} color={skill.color}
+                        onSelect={(icon) => edit({ icon: icon.key, color: icon.color })} />
+                      <label>Icon color<input type="color" value={skill.color}
+                        onChange={(event) => edit({ color: event.currentTarget.value })} /></label>
+                      <Field name="French description" long length={800} value={skill.fr} onChange={(fr) => edit({ fr })} />
+                      <Field name="English description" long length={800} value={skill.en} onChange={(en) => edit({ en })} />
+                    </div>
+                    <RowActions items={group} index={index} replace={replace} />
+                  </fieldset>
+                );
+              })}
+              <Button type="button" variant="outline" disabled={skills.length >= 40} onClick={() =>
+                replace([...group, { category, name: "", icon: "python", color: "#3776ab", fr: "", en: "" }])
+              }>Add skill</Button>
+            </div>
+          </details>
+        );
+      })}
+    </section>
+  );
+}
+
 function OrderedEditors({ draft, onChange }: { draft: PortfolioContent; onChange: (value: PortfolioContent) => void }) {
   const { skills, education } = draft;
-  const setSkills = (next: typeof skills) => onChange({ ...draft, skills: next });
   const setEducation = (next: typeof education) => onChange({ ...draft, education: next });
   return (
     <>
-      <h3>Skills</h3>
-      {skills.map((skill, index) => {
-        const edit = (patch: Partial<typeof skill>) => setSkills(skills.map((item, i) => i === index ? { ...item, ...patch } : item));
-        return <fieldset className="admin-group" key={index}>
-          <legend>Skill {index + 1}</legend>
-          <div className="admin-grid">
-            <Field name="Label" required value={skill.name} onChange={(name) => edit({ name })} />
-            <SkillIconPicker icon={skill.icon} color={skill.color}
-              onSelect={(icon) => edit({ icon: icon.key, color: icon.color })} />
-            <label>Icon color<input type="color" value={skill.color} onChange={(event) => edit({ color: event.currentTarget.value })} /></label>
-            <Field name="French description" long length={800} value={skill.fr} onChange={(fr) => edit({ fr })} />
-            <Field name="English description" long length={800} value={skill.en} onChange={(en) => edit({ en })} />
-          </div>
-          <RowActions items={skills} index={index} replace={setSkills} />
-        </fieldset>;
-      })}
-      <Button type="button" variant="outline" disabled={skills.length >= 40} onClick={() =>
-        setSkills([...skills, { name: "", icon: "python", color: "#3776ab", fr: "", en: "" }])
-      }>Add skill</Button>
+      <SkillEditors skills={skills} setSkills={(next) => onChange({ ...draft, skills: next })} />
       <h3>Education timeline</h3>
       {education.map((degree, index) => (
         <fieldset className="admin-group" key={index}>

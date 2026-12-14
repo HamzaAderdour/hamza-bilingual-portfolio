@@ -21,7 +21,7 @@ const loadPortfolio = createServerFn().handler(async (): Promise<ContentResponse
   const { proxyApi } = await import("@/lib/api-proxy.server");
   try {
     const response = await proxyApi(new Request("http://localhost/api/portfolio/content", {
-      signal: AbortSignal.timeout(1000),
+      signal: AbortSignal.timeout(3500),
     }), undefined);
     return response.ok ? await readPortfolioContent(response) : null;
   } catch {
@@ -122,7 +122,7 @@ function Index() {
       { threshold: 0.15 },
     );
     for (const card of document.querySelectorAll(
-      ".section-heading, .experience-item:not(:first-child), .project-item:not(.project-skeleton), .education-card, .skill-card, .contact-form",
+      ".section-heading, .experience-item:not(:first-child), .project-item:not(.project-skeleton), .education-card, .skill-category-card, .contact-form",
     )) {
       if (
         !card.classList.contains("portfolio-revealed") &&
@@ -157,6 +157,7 @@ function Index() {
       <HeroSection
         githubUsername={portfolioProfile.githubUsername}
         portraitUrl={portraitUrl}
+        portraitPreview={live?.portraitPreview}
         copy={copy}
         email={profile.email}
         linkedinUrl={profile.linkedinUrl}

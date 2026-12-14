@@ -1,4 +1,5 @@
 import json
+from base64 import b64encode
 from copy import deepcopy
 from hashlib import sha256
 from io import BytesIO
@@ -7,19 +8,30 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from PIL import Image, ImageOps
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, TypeAdapter, field_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, TypeAdapter, field_validator, model_validator
 from pypdf import PdfReader
-from sqlalchemy import func, select, update
+from sqlalchemy import case, exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from starlette.concurrency import run_in_threadpool
 
 from .db import PortfolioAsset, PortfolioContent
 
 PDF_LIMIT = 4_000_000
 IMAGE_LIMIT = 3_000_000
 AssetKey = Literal["cv_fr", "cv_en", "portrait"]
+PORTRAIT_WEB = "portrait_web"
+PORTRAIT_PREVIEW = "portrait_lq"
+PUBLIC_KEYS = ("cv_fr", "cv_en", "portrait")
+PUBLIC_METADATA_KEYS = (*PUBLIC_KEYS, PORTRAIT_WEB, PORTRAIT_PREVIEW)
+IMMUTABLE = "public, max-age=31536000, immutable"
 ICON_CATALOG = json.loads(Path(__file__).with_name("skill-icons.json").read_text())
 ICON_KEYS = frozenset(icon["key"] for group in ICON_CATALOG for icon in group["icons"])
+SkillCategory = Literal["data", "ai", "full-stack", "platforms"]
+SKILL_CATEGORIES = json.loads(Path(__file__).with_name("skill-categories.json").read_text())
+CATEGORY_BY_ICON = {
+    icon: category for category, item in SKILL_CATEGORIES.items() for icon in item["icons"]
+}
 Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
 Description = Annotated[str, StringConstraints(strip_whitespace=True, max_length=800)]
 Email = Annotated[str, StringConstraints(
@@ -57,11 +69,19 @@ class LocalDegree(StrictModel):
 
 class Skill(StrictModel):
     name: Short
+    category: SkillCategory
     icon: str
     color: Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
     en: Description
     fr: Description
 
+
+    @model_validator(mode="before")
+    @classmethod
+    def legacy_category(cls, value):
+        if isinstance(value, dict) and "category" not in value:
+            return {**value, "category": CATEGORY_BY_ICON.get(str(value.get("icon")), "full-stack")}
+        return value
 
     @field_validator("icon")
     @classmethod
@@ -176,9 +196,18 @@ def refreshed_defaults(existing):
         "apachekafka": "Diffusion d’événements et ingestion temps réel.",
     }
     defaults_by_icon = {skill["icon"]: skill for skill in DEFAULTS["skills"]}
-    for skill in content["skills"]:
+    skills = content["skills"]
+    legacy_skills = all("category" not in skill for skill in skills)
+    for skill in skills:
+        skill.setdefault("category", CATEGORY_BY_ICON.get(skill["icon"], "full-stack"))
         if skill["fr"] == old_descriptions.get(skill["icon"]):
             skill["fr"] = defaults_by_icon[skill["icon"]]["fr"]
+    prior_icons = (
+        "anaplan", "qdrant", "python", "apachekafka", "apacheairflow", "postgresql",
+        "googlegemini", "fastapi", "typescript", "react", "docker",
+    )
+    if legacy_skills and skills == [defaults_by_icon[icon] for icon in prior_icons]:
+        content["skills"] = DEFAULTS["skills"]
     return content
 
 
@@ -190,9 +219,34 @@ async def current_content(runtime):
     return await runtime.chat_cache.content.get(1, load)
 
 
-async def content_payload(session, row):
-    assets = await session.execute(select(PortfolioAsset.key, PortfolioAsset.etag))
-    return {"content": row.content, "revision": row.revision, "assets": dict(assets.all())}
+async def content_payload(session, row=None):
+    metadata = (
+        PortfolioAsset.key,
+        PortfolioAsset.etag,
+        case((PortfolioAsset.key == PORTRAIT_PREVIEW, PortfolioAsset.data)),
+    )
+    allowed = PortfolioAsset.key.in_(PUBLIC_METADATA_KEYS)
+    if row is None:
+        records = (await session.execute(
+            select(PortfolioContent, *metadata).outerjoin(PortfolioAsset, allowed)
+            .where(PortfolioContent.id == 1)
+        )).all()
+        row = records[0][0]
+        assets = [record[1:] for record in records]
+    else:
+        assets = (await session.execute(select(*metadata).where(allowed))).all()
+
+    tags = {key: tag for key, tag, _ in assets if key in PUBLIC_KEYS}
+    preview = None
+    for key, tag, data in assets:
+        if key == PORTRAIT_WEB:
+            tags["portrait"] = tag
+        elif key == PORTRAIT_PREVIEW and data:
+            preview = b64encode(data).decode("ascii")
+    payload = {"content": row.content, "revision": row.revision, "assets": tags}
+    if preview is not None:
+        payload["portraitPreview"] = preview
+    return payload
 
 
 async def upload_bytes(request, limit):
@@ -233,12 +287,58 @@ def validate_upload(key, content_type, data):
         raise HTTPException(422, "Upload a readable JPEG, PNG, or WebP portrait") from None
 
 
+def portrait_variants(data):
+    with Image.open(BytesIO(data), formats=["WEBP"]) as image:
+        variants = {}
+        for key, size, quality in (
+            (PORTRAIT_WEB, (900, 1200), 85), (PORTRAIT_PREVIEW, (160, 220), 70),
+        ):
+            resized = image.copy()
+            resized.thumbnail(size, Image.Resampling.LANCZOS)
+            destination = BytesIO()
+            resized.save(destination, "WEBP", quality=quality)
+            variants[key] = destination.getvalue()
+        return variants
+
+
+async def write_assets(connection, kind, assets):
+    table = PortfolioAsset.__table__
+    rows = [
+        {"key": key, "content_type": kind, "bytes": data, "etag": sha256(data).hexdigest()}
+        for key, data in assets.items()
+    ]
+    statement = insert_for(connection, table).values(rows)
+    await connection.execute(statement.on_conflict_do_update(
+        index_elements=["key"], set_={
+            "content_type": statement.excluded.content_type, "bytes": statement.excluded.bytes,
+            "etag": statement.excluded.etag, "updated_at": func.now(),
+        },
+    ))
+    return {row["key"]: row["etag"] for row in rows}
+
+
 async def store_asset(session, key, kind, data):
-    etag = sha256(data).hexdigest()
-    values = dict(content_type=kind, bytes=data, etag=etag, updated_at=func.now())
-    await session.execute(insert_for(await session.connection(), PortfolioAsset.__table__)
-        .values(key=key, **values).on_conflict_do_update(index_elements=["key"], set_=values))
-    return etag
+    assets = {key: data}
+    if key == "portrait":
+        assets.update(await run_in_threadpool(portrait_variants, data))
+    tags = await write_assets(await session.connection(), kind, assets)
+    return tags[PORTRAIT_WEB if key == "portrait" else key]
+
+
+async def seed_portrait(connection):
+    table = PortfolioAsset.__table__
+    data = await connection.scalar(
+        select(table.c["bytes"]).where(
+            table.c.key == "portrait",
+            ~exists(select(1).where(table.alias("variant").c.key == PORTRAIT_WEB)),
+        ).with_for_update()
+    )
+    if data is not None:
+        try:
+            variants = await run_in_threadpool(portrait_variants, data)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return  # Keep serving the stored image if a legacy upload cannot be decoded.
+        await write_assets(connection, "image/webp", variants)
 
 
 public_router = APIRouter()
@@ -248,12 +348,17 @@ public_router = APIRouter()
 async def read_content(request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
     async with request.app.state.runtime.sessions() as session:
-        return await content_payload(session, await session.get(PortfolioContent, 1))
+        return await content_payload(session)
 
 
 async def asset_response(request, key, download=None):
     async with request.app.state.runtime.sessions() as session:
-        asset = await session.get(PortfolioAsset, key)
+        if key == "portrait":
+            asset = await session.scalar(select(PortfolioAsset)
+                .where(PortfolioAsset.key.in_(("portrait", PORTRAIT_WEB)))
+                .order_by(PortfolioAsset.key.desc()).limit(1))
+        else:
+            asset = await session.get(PortfolioAsset, key)
     if asset is None:
         raise HTTPException(404, "Asset unavailable", headers={"Cache-Control": "no-store"})
     tag = f'"{asset.etag}"'
@@ -262,6 +367,13 @@ async def asset_response(request, key, download=None):
         "ETag": tag,
         "X-Content-Type-Options": "nosniff",
     }
+    version = request.query_params.get("v")
+    if key == "portrait" and version is not None:
+        if version == asset.etag:
+            headers["Cache-Control"] = IMMUTABLE
+            headers["Vercel-CDN-Cache-Control"] = "public, max-age=31536000"
+        else:
+            headers["Cache-Control"] = "no-store"
     if download:
         headers["Content-Disposition"] = f'attachment; filename="{download}"'
     tags = request.headers.get("if-none-match", "").split(",")

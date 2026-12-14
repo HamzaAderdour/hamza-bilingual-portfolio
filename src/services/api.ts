@@ -1,3 +1,4 @@
+import { defaultSkillCategory, skillCategoryIds } from "@/lib/skill-categories";
 import { findSkillIcon } from "@/lib/skill-icons";
 import { z } from "zod";
 
@@ -43,7 +44,7 @@ const projectSchema = z.object({
   period_en: z.string().optional(), period_fr: z.string().optional(),
   summary_en: z.string().optional(), summary_fr: z.string().optional(),
   location_en: z.string().optional(), location_fr: z.string().optional(),
-  organization: z.string().optional(), domain: z.string().optional(),
+  organization: z.string().optional(), domain: z.string().optional(), domain_fr: z.string().optional(),
   start_date: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
   stack: z.array(z.string()).optional(),
 });
@@ -234,9 +235,14 @@ const bioSchema = z.strictObject({
 });
 const degreeSchema = z.strictObject({ name: textField, school: textField, period: textField });
 const skillSchema = z.strictObject({
-  name: textField, icon: z.string().refine((key) => !!findSkillIcon(key), "Unknown skill icon"), color: z.string().regex(/^#[\da-f]{6}$/i),
+  name: textField,
+  icon: z.string().refine((key) => !!findSkillIcon(key), "Unknown skill icon"),
+  color: z.string().regex(/^#[\da-f]{6}$/i),
+  category: z.enum(skillCategoryIds).optional(),
   en: description, fr: description,
-});
+}).transform(({ category, ...skill }) => ({
+  ...skill, category: category ?? defaultSkillCategory(skill.icon),
+}));
 const spokenLanguageSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
   name_fr: textField, name_en: textField, level_fr: textField, level_en: textField,
@@ -263,6 +269,7 @@ export type AssetKey = z.output<typeof assetKeys>;
 const contentResponse = z.object({
   content: contentSchema, revision: z.number().int().positive(),
   assets: z.partialRecord(assetKeys, etag),
+  portraitPreview: z.string().max(64_000).regex(/^[A-Za-z0-9+/]+={0,2}$/).optional(),
 });
 export type ContentResponse = z.output<typeof contentResponse>;
 export const uploadLimits = { pdf: 4_000_000, image: 3_000_000 };

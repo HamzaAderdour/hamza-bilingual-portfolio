@@ -19,6 +19,7 @@ import type { PortfolioCopy } from "@/lib/portfolio-i18n";
 interface HeroSectionProps {
   copy: PortfolioCopy;
   portraitUrl: string;
+  portraitPreview: string | undefined;
   email: string;
   phone: string;
   linkedinUrl: string;
@@ -29,6 +30,7 @@ interface HeroSectionProps {
 export const HeroSection = memo(function HeroSection({
   copy,
   portraitUrl,
+  portraitPreview,
   email,
   phone,
   linkedinUrl,
@@ -140,10 +142,17 @@ export const HeroSection = memo(function HeroSection({
 
         <div className="portrait-frame">
           <span aria-hidden="true">HA</span>
+          {portraitUrl && portraitPreview && (
+            <img className="portrait-preview" alt="" aria-hidden="true"
+              src={"data:image/webp;base64," + portraitPreview} />
+          )}
           {portraitUrl && (
             <img
               key={portraitUrl}
               src={portraitUrl}
+              fetchPriority="high"
+              loading="eager"
+              decoding="async"
               alt={copy.hero.headline}
               onError={(event) => { event.currentTarget.hidden = true; }}
             />

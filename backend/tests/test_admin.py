@@ -1,4 +1,6 @@
+from base64 import b64decode
 from copy import deepcopy
+from hashlib import sha256
 from io import BytesIO
 import json
 from types import SimpleNamespace
@@ -13,8 +15,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app import api
 from app.admin import COOKIE, LOGIN_LIMIT
 from app.chat_cache import ChatCache
-from app.db import Base, Contact, PortfolioContent
-from app.portfolio import DEFAULTS, PDF_LIMIT, seed_content
+from app.db import Base, Contact, PortfolioAsset, PortfolioContent
+from app.portfolio import DEFAULTS, PDF_LIMIT, seed_content, seed_portrait
 
 ORIGIN = "https://portfolio.example"
 PASSWORD = "local-test-password"
@@ -264,3 +266,81 @@ async def test_shipped_copy_migration_preserves_custom_values(dashboard):
     }
     assert saved["content"]["skills"] == DEFAULTS["skills"]
     assert saved["content"]["languages"] == []
+
+
+async def test_existing_portrait_gets_cached_derivatives_without_replacing_original(dashboard):
+    http, app, engine = dashboard
+    image = BytesIO()
+    Image.new("RGB", (1350, 1800), "navy").save(image, "WEBP")
+    original = image.getvalue()
+    original_tag = sha256(original).hexdigest()
+    async with app.state.runtime.sessions.begin() as session:
+        session.add(PortfolioAsset(key="portrait", data=original, content_type="image/webp", etag=original_tag))
+    async with engine.begin() as connection:
+        await seed_portrait(connection)
+        await seed_portrait(connection)
+    async with app.state.runtime.sessions() as session:
+        assert (await session.get(PortfolioAsset, "portrait")).data == original
+
+    profile = (await http.get("/portfolio/content")).json()
+    version = profile["assets"]["portrait"]
+    assert version != original_tag
+    assert set(profile["assets"]) == {"portrait"}
+    preview = Image.open(BytesIO(b64decode(profile["portraitPreview"])))
+    assert preview.size == (160, 213)
+    response = await http.get("/assets/portrait", params={"v": version})
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert response.headers["vercel-cdn-cache-control"] == "public, max-age=31536000"
+    assert response.headers["etag"] == f'"{version}"'
+    assert Image.open(BytesIO(response.content)).size == (900, 1200)
+    assert len(response.content) < len(original)
+    cached = await http.get("/assets/portrait", params={"v": version}, headers={"If-None-Match": f'"{version}"'})
+    assert cached.status_code == 304 and cached.headers["cache-control"].endswith("immutable")
+    assert (await http.get("/assets/portrait", params={"v": original_tag})).headers["cache-control"] == "no-store"
+    assert (await http.get("/assets/portrait")).headers["cache-control"] == "public, max-age=0, must-revalidate"
+
+    await login(http)
+    replacement = BytesIO()
+    Image.new("RGB", (800, 1000), "green").save(replacement, "PNG")
+    upload = await http.post("/admin/assets/portrait", content=replacement.getvalue(),
+                             headers={"content-type": "image/png"})
+    assert upload.status_code == 200
+    updated = (await http.get("/portfolio/content")).json()
+    assert updated["assets"]["portrait"] == upload.json()["etag"] != version
+    assert updated["portraitPreview"] != profile["portraitPreview"]
+    assert (await http.get("/assets/portrait", params={"v": version})).headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("edited", [False, True])
+async def test_skill_categories_preserve_edits_and_seed_missing_shipped_technologies(dashboard, edited):
+    http, app, engine = dashboard
+    legacy = deepcopy(DEFAULTS["skills"][:11])
+    for skill in legacy:
+        del skill["category"]
+    if edited:
+        legacy[0]["color"] = "#abcdef"
+        legacy.reverse()
+    async with app.state.runtime.sessions.begin() as session:
+        row = await session.get(PortfolioContent, 1)
+        row.content = {**row.content, "skills": legacy}
+    async with engine.begin() as connection:
+        await seed_content(connection)
+        await seed_content(connection)
+
+    profile = (await http.get("/portfolio/content")).json()
+    assert profile["revision"] == 2
+    skills = profile["content"]["skills"]
+    if edited:
+        assert [{k: v for k, v in skill.items() if k != "category"} for skill in skills] == legacy
+    else:
+        assert skills == DEFAULTS["skills"]
+    assert {skill["category"] for skill in skills} == {"data", "ai", "full-stack", "platforms"}
+
+    await login(http)
+    profile["content"]["skills"][0]["category"] = "unknown"
+    body = {key: profile[key] for key in ("content", "revision")}
+    assert (await http.put("/admin/content", json=body)).status_code == 422
+    profile["content"]["skills"][0]["category"] = "ai"
+    response = await http.put("/admin/content", json=body)
+    assert response.status_code == 200 and response.json()["content"]["skills"][0]["category"] == "ai"

@@ -25,7 +25,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from . import admin, assistant
-from .portfolio import public_router, seed_content
+from .portfolio import public_router, seed_content, seed_portrait
 from .config import Settings
 from .db import Base, Contact, Project, database_engine
 from .sync import github_client, synchronize
@@ -192,6 +192,7 @@ def create_app(settings=None):
                 await connection.run_sync(Base.metadata.create_all)
                 await migrate_contact_notes(connection)
                 await seed_content(connection)
+                await seed_portrait(connection)
                 await connection.execute(text("ALTER TABLE featured_projects ADD COLUMN IF NOT EXISTS cover_image_url TEXT"))
             async with AsyncExitStack() as stack:
                 qdrant = AsyncQdrantClient(
@@ -264,7 +265,7 @@ def create_app(settings=None):
                     for key in (
                         "category", "display_title", "title_en", "title_fr", "organization",
                         "location_en", "location_fr", "role_en", "role_fr", "period_en", "period_fr",
-                        "summary_en", "summary_fr", "start_date", "stack", "domain",
+                        "summary_en", "summary_fr", "start_date", "stack", "domain", "domain_fr",
                     )
                     if manifest.get(key) is not None
                 }

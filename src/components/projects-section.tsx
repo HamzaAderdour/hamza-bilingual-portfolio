@@ -67,6 +67,10 @@ export const ProjectsSection = memo(function ProjectsSection({
           <div className={projectGrid}>
             {projects.map((project) => {
               const title = projectTitle(project, language);
+              const summary = language === "fr"
+                ? project.summary_fr?.trim()
+                : project.summary_en?.trim() || project.description;
+              const domain = language === "fr" ? project.domain_fr?.trim() : project.domain;
               const primaryStack = project.language && !/^(other|autre)$/i.test(project.language.trim())
                 ? project.language : project.stack?.[0];
               return (
@@ -80,14 +84,10 @@ export const ProjectsSection = memo(function ProjectsSection({
                     alt={copy.projects.coverAlt.replace("{title}", title)}
                     repositoryUrl={project.repositoryUrl}
                   />
-                  {project.domain && (
-                    <p className="domain-badge">
-                      {language === "en" ? project.domain : copy.projects.category}
-                    </p>
-                  )}
+                  <p className="domain-badge">{domain || copy.projects.category}</p>
                   <h3>{title}</h3>
                   <p className="project-description">
-                    {project[`summary_${language}`] || project.description || copy.projects.noDescription}
+                    {summary || copy.projects.noDescription}
                   </p>
                   {(primaryStack || (project.stars ?? 0) >= 5) && (
                     <div className="project-meta">

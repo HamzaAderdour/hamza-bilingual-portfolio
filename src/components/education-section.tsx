@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { skillCategories, skillCategoryIds } from "@/lib/skill-categories";
 import { SkillIcon } from "@/components/skill-icon";
 import type { PortfolioContent } from "@/services/api";
 import type { Language, PortfolioCopy } from "@/lib/portfolio-i18n";
@@ -11,15 +12,26 @@ export const SkillsSection = memo(function SkillsSection({ language, skills }: {
           <h2 id="skills-title">{language === "fr" ? "Mes compétences techniques" : "My technical skills"}</h2>
         </div>
         <div className="technology-grid">
-          {skills.map((skill, index) => (
-            <article className="skill-card" key={`${skill.name}-${index}`}>
-              <div className="skill-card-heading">
-                <h3>{skill.name}</h3>
-                <SkillIcon icon={skill.icon} color={skill.color} />
-              </div>
-              <p>{skill[language]}</p>
-            </article>
-          ))}
+          {skillCategoryIds.map((category) => {
+            const items = skills.filter((skill) => skill.category === category);
+            if (items.length === 0) return null;
+            return (
+              <article className="skill-category-card" key={category}>
+                <h3>{skillCategories[category][language]}</h3>
+                <ul className="skill-list">
+                  {items.map((skill, index) => (
+                    <li key={`${skill.icon}-${index}`}>
+                      <SkillIcon icon={skill.icon} color={skill.color} />
+                      <div>
+                        <span className="skill-name">{skill.name}</span>
+                        {skill[language] && <p>{skill[language]}</p>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            );
+          })}
         </div>
       </div>
     </section>

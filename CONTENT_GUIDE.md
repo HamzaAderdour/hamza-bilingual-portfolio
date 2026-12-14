@@ -1,8 +1,8 @@
 # Updating my portfolio
 1. Sign in at `/admin` to edit my profile, contact links, skills, education, and spoken languages.
-2. Use Skills & Education to add, reorder, or remove entries and search the skill icon picker by technology name or alias.
+2. In Skills & Education, open a category to add or reorder skills. Use the Category field to move a skill and the icon picker to change its mark or color.
 3. Upload PDF CVs up to 4 MB and a JPEG, PNG, or WebP portrait up to 3 MB in Profile & CVs.
-4. Edit titles, summaries, metadata, and tech stack in each featured repository’s `portfolio.json`.
+4. Edit project copy and stack in each repository’s `portfolio.json`. Set `title_fr`, `summary_fr`, and `domain_fr` for French cards. The existing `domain` field is used in English.
 5. Use `category: "internship"` with a `YYYY-MM` start date, bilingual role and period, and organization for internships.
 6. Use `category: "personal"` for other featured projects.
 7. Stage one cover per repo as `cover-staging/<exact-repository-name>.webp`, `.png`, or `.jpg` at 1600×900.

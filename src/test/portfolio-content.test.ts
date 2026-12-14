@@ -18,6 +18,18 @@ describe("editable portfolio content", () => {
     }).success).toBe(false);
   });
 
+  it("infers a category for old skills and preserves manual category and color", () => {
+    const legacy = { name: "Celery", icon: "celery", color: "#123456", en: "", fr: "" };
+    const payload = { ...defaultContent, skills: [legacy] };
+    expect(contentSchema.parse(payload).skills).toEqual([{ ...legacy, category: "data" }]);
+    expect(contentSchema.parse({
+      ...payload, skills: [{ ...legacy, category: "full-stack" }],
+    }).skills[0]).toEqual({ ...legacy, category: "full-stack" });
+    expect(contentSchema.safeParse({
+      ...payload, skills: [{ ...legacy, category: "other" }],
+    }).success).toBe(false);
+  });
+
   it("validates ordered bilingual language entries and permits an empty list", () => {
     const entry = { id: "spanish", name_en: " Spanish ", name_fr: "Espagnol", level_en: "B1", level_fr: "B1" };
     expect(contentSchema.parse({ ...defaultContent, languages: [entry] }).languages[0]?.name_en).toBe("Spanish");

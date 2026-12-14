@@ -181,3 +181,4 @@ async def test_manifest_demo_url_resolution(demo_fields, expected):
         assert row["card"]["demoUrl"] == expected
     assert row["cover_image_url"].endswith("/revision/docs/portfolio-cover.png")
     assert row["manifest"]["featured_order"] == 0
+    assert row["manifest"]["domain_fr"] == manifest.domain_fr and manifest.domain_fr

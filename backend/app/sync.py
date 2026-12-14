@@ -35,6 +35,7 @@ class Manifest(BaseModel):
     start_date: str | None = Field(default=None, pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")
     stack: list[str] = Field(default_factory=list)
     domain: str
+    domain_fr: str | None = None
     metrics: list[str]
     featured_order: int = Field(ge=0)
 

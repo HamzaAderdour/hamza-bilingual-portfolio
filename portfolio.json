@@ -5,6 +5,7 @@
   "summary_en": "This bilingual portfolio pairs a Neon-backed CMS with MiniMe, a streaming assistant grounded in my GitHub projects.",
   "summary_fr": "Ce portfolio bilingue associe un CMS adossé à Neon et MiniMe, un assistant qui répond en streaming à partir de mes projets GitHub.",
   "domain": "AI Engineering & Full-Stack",
+  "domain_fr": "Ingénierie de l’IA et développement full-stack",
   "cover_image": "docs/portfolio-cover.png",
   "demo_url": null,
   "stack": ["FastAPI", "TanStack Start", "PostgreSQL", "Qdrant", "Groq", "Docker"],

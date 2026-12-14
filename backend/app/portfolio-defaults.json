@@ -8,77 +8,168 @@
       "icon": "anaplan",
       "color": "#0a2f46",
       "en": "Retail budgeting, forecasts and EPM modelling.",
-      "fr": "Budgétisation retail, prévisions et modélisation EPM."
+      "fr": "Budgétisation retail, prévisions et modélisation EPM.",
+      "category": "platforms"
     },
     {
       "name": "Qdrant",
       "icon": "qdrant",
       "color": "#DC244C",
       "en": "Vector search for retrieval-augmented generation.",
-      "fr": "Recherche vectorielle pour le RAG."
+      "fr": "Recherche vectorielle pour le RAG.",
+      "category": "ai"
     },
     {
       "name": "Python",
       "icon": "python",
       "color": "#3776AB",
       "en": "Data processing and automation.",
-      "fr": "Traitement des données et automatisation."
+      "fr": "Traitement des données et automatisation.",
+      "category": "ai"
     },
     {
       "name": "Apache Kafka",
       "icon": "apachekafka",
       "color": "#231F20",
       "en": "Event streaming and real-time ingestion.",
-      "fr": "Streaming d’événements et ingestion temps réel."
+      "fr": "Streaming d’événements et ingestion temps réel.",
+      "category": "data"
     },
     {
       "name": "Apache Airflow",
       "icon": "apacheairflow",
       "color": "#017CEE",
       "en": "Scheduling and orchestration for data pipelines.",
-      "fr": "Planification et orchestration des pipelines."
+      "fr": "Planification et orchestration des pipelines.",
+      "category": "data"
     },
     {
       "name": "PostgreSQL",
       "icon": "postgresql",
       "color": "#4169E1",
       "en": "Relational modelling and analytics with SQL.",
-      "fr": "Modélisation relationnelle et analyse SQL."
+      "fr": "Modélisation relationnelle et analyse SQL.",
+      "category": "data"
     },
     {
       "name": "Gemini",
       "icon": "googlegemini",
       "color": "#5369E5",
       "en": "Embeddings and generation for retrieval applications.",
-      "fr": "Embeddings et génération pour la recherche documentaire."
+      "fr": "Embeddings et génération pour la recherche documentaire.",
+      "category": "ai"
     },
     {
       "name": "FastAPI",
       "icon": "fastapi",
       "color": "#009688",
       "en": "Typed asynchronous APIs for data products.",
-      "fr": "API asynchrones typées pour les produits data."
+      "fr": "API asynchrones typées pour les produits data.",
+      "category": "full-stack"
     },
     {
       "name": "TypeScript",
       "icon": "typescript",
       "color": "#3178C6",
       "en": "Type-safe web applications and API integration.",
-      "fr": "Applications web typées et intégration d’API."
+      "fr": "Applications web typées et intégration d’API.",
+      "category": "full-stack"
     },
     {
       "name": "React",
       "icon": "react",
       "color": "#087EA4",
       "en": "Interactive dashboards and web interfaces.",
-      "fr": "Tableaux de bord interactifs et interfaces web."
+      "fr": "Tableaux de bord interactifs et interfaces web.",
+      "category": "full-stack"
     },
     {
       "name": "Docker",
       "icon": "docker",
       "color": "#2496ED",
       "en": "Reproducible development and deployment.",
-      "fr": "Environnements reproductibles de développement et déploiement."
+      "fr": "Environnements reproductibles de développement et déploiement.",
+      "category": "platforms"
+    },
+    {
+      "name": "Elasticsearch",
+      "icon": "elasticsearch",
+      "color": "#005571",
+      "en": "Search and index real-time IoT events.",
+      "fr": "Indexation et recherche des événements IoT en temps réel.",
+      "category": "data"
+    },
+    {
+      "name": "Celery",
+      "icon": "celery",
+      "color": "#37814A",
+      "en": "Background processing for event pipelines.",
+      "fr": "Traitement en arrière-plan dans les pipelines événementiels.",
+      "category": "data"
+    },
+    {
+      "name": "R",
+      "icon": "r",
+      "color": "#276DC3",
+      "en": "Statistical inference and generalized linear models.",
+      "fr": "Inférence statistique et modèles linéaires généralisés.",
+      "category": "ai"
+    },
+    {
+      "name": "Scikit-learn",
+      "icon": "scikitlearn",
+      "color": "#F7931E",
+      "en": "Regression models and evaluation for real estate valuation.",
+      "fr": "Modèles de régression et évaluation pour l’estimation immobilière.",
+      "category": "ai"
+    },
+    {
+      "name": "Groq",
+      "icon": "groq",
+      "color": "#F54F35",
+      "en": "Low-latency inference for MiniMe.",
+      "fr": "Inférence à faible latence pour MiniMe.",
+      "category": "ai"
+    },
+    {
+      "name": "Spring Boot",
+      "icon": "springboot",
+      "color": "#6DB33F",
+      "en": "Java services and application APIs.",
+      "fr": "Services Java et API applicatives.",
+      "category": "full-stack"
+    },
+    {
+      "name": "Angular",
+      "icon": "angular",
+      "color": "#0F0F11",
+      "en": "Typed interfaces for business applications.",
+      "fr": "Interfaces typées pour les applications métier.",
+      "category": "full-stack"
+    },
+    {
+      "name": "Camunda 8",
+      "icon": "camunda",
+      "color": "#FC5D0D",
+      "en": "BPMN orchestration for B2B quote workflows.",
+      "fr": "Orchestration BPMN des processus de devis B2B.",
+      "category": "platforms"
+    },
+    {
+      "name": "Vercel",
+      "icon": "vercel",
+      "color": "#000000",
+      "en": "Server rendering and same-origin API delivery.",
+      "fr": "Rendu côté serveur et diffusion des API sur le même domaine.",
+      "category": "platforms"
+    },
+    {
+      "name": "GitHub Actions",
+      "icon": "githubactions",
+      "color": "#2088FF",
+      "en": "Scheduled repository synchronization.",
+      "fr": "Synchronisation planifiée des dépôts.",
+      "category": "platforms"
     }
   ],
   "education": [
