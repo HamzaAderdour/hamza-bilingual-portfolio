@@ -141,8 +141,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 6rem; }
 
 .hero-section { padding-top: 88px; padding-bottom: 46px; }
 .hero-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(235px, 0.7fr); gap: 70px; align-items: end; }
-.availability-line { display: inline-flex; align-items: center; gap: 9px; margin: 0 0 38px; padding: 8px 11px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted-foreground); font-size: 11px; }
-.availability-dot, .chat-status > span { width: 7px; height: 7px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 0 4px color-mix(in oklab, var(--signal) 15%, transparent); }
+.chat-status > span { width: 7px; height: 7px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 0 4px color-mix(in oklab, var(--signal) 15%, transparent); }
 .eyebrow { margin: 0; color: var(--signal); font-family: var(--font-mono); font-size: 10px; font-weight: 500; line-height: 1.6; letter-spacing: 0; text-transform: uppercase; }
 .hero-title { margin: 0; color: var(--foreground); font-size: 76px; font-weight: 600; line-height: 0.98; letter-spacing: 0; }
 .hero-subtitle { max-width: 640px; margin: 20px 0 0; color: var(--signal); font-size: 28px; font-weight: 500; line-height: 1.2; }
@@ -271,7 +270,6 @@ html { scroll-behavior: smooth; scroll-padding-top: 6rem; }
   .cv-button span { display: none; }
   .hero-section { padding-top: 57px; }
   .hero-grid { grid-template-columns: 1fr; gap: 38px; }
-  .availability-line { margin-bottom: 26px; }
   .hero-title { font-size: 54px; }
   .hero-subtitle { font-size: 23px; }
   .hero-aside { min-height: 225px; padding-left: 16px; }
@@ -336,7 +334,6 @@ html { scroll-behavior: smooth; scroll-padding-top: 6rem; }
 .hero-actions { gap: 8px; }
 .hero-socials { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; }
 .hero-actions > button, .hero-socials > a, .hero-socials > button { min-height: 42px; border-radius: 9px; }
-.availability-line { margin-bottom: 24px; color: var(--foreground); background: var(--card); }
 
 .hero-aside, .experience-item, .project-item, .education-card, .contact-form {
   border: 1px solid var(--border);

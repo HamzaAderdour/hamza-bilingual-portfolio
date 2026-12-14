@@ -57,10 +57,6 @@ export const HeroSection = memo(function HeroSection({
     <section className="hero-section site-wrap" aria-labelledby="hero-title">
       <div className="hero-grid">
         <div className="hero-copy">
-          <p className="availability-line">
-            <span className="availability-dot" aria-hidden="true" />
-            {copy.hero.availability}
-          </p>
           <h1 className="hero-title" id="hero-title">
             {copy.hero.headline}
           </h1>
