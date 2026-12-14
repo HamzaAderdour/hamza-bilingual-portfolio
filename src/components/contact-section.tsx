@@ -15,6 +15,7 @@ interface ContactSectionProps {
   email: string;
   phone: string;
   linkedinUrl: string;
+  githubUsername: string;
 }
 
 export const ContactSection = memo(function ContactSection({
@@ -22,9 +23,10 @@ export const ContactSection = memo(function ContactSection({
   email,
   phone,
   linkedinUrl,
+  githubUsername,
 }: ContactSectionProps) {
   const [submitting, setSubmitting] = useState(false);
-  const [status, setStatus] = useState<"idle" | "invalid" | "success" | "preview" | "failure">(
+  const [status, setStatus] = useState<"idle" | "invalid-email" | "invalid" | "success" | "preview" | "failure">(
     "idle",
   );
 
@@ -35,12 +37,13 @@ export const ContactSection = memo(function ContactSection({
     const formData = new FormData(form);
     const validation = contactNoteSchema.safeParse({
       name: formData.get("name"),
-      companyOrEmail: formData.get("companyOrEmail"),
+      email: formData.get("email"),
+      company: formData.get("company"),
       message: formData.get("message"),
     });
 
     if (!validation.success) {
-      setStatus("invalid");
+      setStatus(validation.error.issues.some((issue) => issue.path[0] === "email") ? "invalid-email" : "invalid");
       return;
     }
 
@@ -85,7 +88,6 @@ export const ContactSection = memo(function ContactSection({
               {phone ? (
                 <a href={`tel:${phone}`}>
                   {phone}
-                  <ArrowUpRight aria-hidden="true" />
                 </a>
               ) : (
                 <span>{copy.contact.notAdded}</span>
@@ -102,6 +104,13 @@ export const ContactSection = memo(function ContactSection({
                 <span>{copy.contact.notAdded}</span>
               )}
             </div>
+            <div className="contact-detail-row">
+              <span>GitHub</span>
+              <a href={`https://github.com/${encodeURIComponent(githubUsername)}`} target="_blank" rel="noreferrer">
+                {githubUsername}
+                <ArrowUpRight aria-hidden="true" />
+              </a>
+            </div>
           </div>
 
           <form className="contact-form" onSubmit={handleSubmit} noValidate>
@@ -117,14 +126,25 @@ export const ContactSection = memo(function ContactSection({
               />
             </label>
             <label className="form-field">
-              <span>{copy.contact.formCompany}</span>
+              <span>{copy.contact.formEmail}</span>
               <Input
+                aria-invalid={status === "invalid-email"}
+                aria-describedby={status === "invalid-email" ? "contact-feedback" : undefined}
                 autoComplete="email"
                 maxLength={120}
-                minLength={3}
-                name="companyOrEmail"
-                placeholder={copy.contact.formCompanyPlaceholder}
+                name="email"
+                placeholder={copy.contact.formEmailPlaceholder}
                 required
+                type="email"
+              />
+            </label>
+            <label className="form-field">
+              <span>{copy.contact.formCompany}</span>
+              <Input
+                autoComplete="organization"
+                maxLength={120}
+                name="company"
+                placeholder={copy.contact.formCompanyPlaceholder}
               />
             </label>
             <label className="form-field">
@@ -138,9 +158,10 @@ export const ContactSection = memo(function ContactSection({
                 rows={5}
               />
             </label>
-            <div aria-live="polite" className={`form-feedback form-feedback-${status}`}>
+            <div aria-live="polite" id="contact-feedback" className={`form-feedback form-feedback-${status}`}>
               {status === "success" && copy.contact.success}
               {status === "preview" && copy.contact.previewNotice}
+              {status === "invalid-email" && copy.contact.invalidEmail}
               {status === "invalid" && copy.contact.invalid}
               {status === "failure" && copy.contact.failure}
             </div>

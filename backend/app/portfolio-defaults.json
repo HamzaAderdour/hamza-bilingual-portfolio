@@ -15,7 +15,7 @@
       "icon": "qdrant",
       "color": "#DC244C",
       "en": "Vector search for retrieval-augmented generation.",
-      "fr": "Recherche vectorielle pour la génération augmentée par récupération."
+      "fr": "Recherche vectorielle pour le RAG."
     },
     {
       "name": "Python",
@@ -29,7 +29,7 @@
       "icon": "apachekafka",
       "color": "#231F20",
       "en": "Event streaming and real-time ingestion.",
-      "fr": "Diffusion d’événements et ingestion temps réel."
+      "fr": "Streaming d’événements et ingestion temps réel."
     },
     {
       "name": "Apache Airflow",
@@ -84,13 +84,13 @@
   "education": [
     {
       "en": {
-        "period": "2024 – Present",
-        "school": "FST El Mohammedia",
-        "name": "Engineering cycle in Data Science and Computer Science"
+        "period": "2024 to 2027 (expected graduation)",
+        "school": "FST Mohammedia",
+        "name": "Engineering Degree (M.Eng. equivalent) in Data Science & Computer Science"
       },
       "fr": {
-        "period": "2024 – Présent",
-        "school": "FST El Mohammedia",
+        "period": "2024 à 2027 (diplôme prévu)",
+        "school": "FST Mohammedia",
         "name": "Cycle ingénieur en science des données et informatique"
       }
     },
@@ -98,7 +98,7 @@
       "en": {
         "period": "2023 – 2024",
         "school": "FST Béni Mellal",
-        "name": "Bachelor’s in Science and Computer Techniques"
+        "name": "B.Sc. in Computer Science & Technology"
       },
       "fr": {
         "period": "2023 – 2024",
@@ -145,15 +145,15 @@
   "bio": {
     "en": {
       "headline": "Hamza Aderdour",
-      "introduction": "I design dependable data platforms and practical AI systems — from real-time pipelines to decision-ready tools.",
-      "availability": "Jan/Feb 2027 — 6-Month PFE",
+      "introduction": "I build dependable data platforms and practical AI systems, from real-time pipelines to tools that support decisions.",
+      "availability": "Jan/Feb 2027 · 6-Month Final-Year Internship (PFE)",
       "subheadline": "Data Engineering, AI & EPM"
     },
     "fr": {
       "headline": "Hamza Aderdour",
-      "introduction": "Je conçois des plateformes data fiables et des systèmes d’IA pragmatiques — des flux temps réel aux outils d’aide à la décision.",
-      "availability": "Janv./févr. 2027 — PFE de 6 mois",
-      "subheadline": "Data Engineering, IA et EPM"
+      "introduction": "Je conçois des plateformes de données fiables et des systèmes d’IA utiles, des flux temps réel aux outils d’aide à la décision.",
+      "availability": "Janv./févr. 2027 · PFE de 6 mois",
+      "subheadline": "Ingénierie des données, IA et EPM"
     }
   }
 }

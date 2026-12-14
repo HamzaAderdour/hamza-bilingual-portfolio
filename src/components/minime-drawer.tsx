@@ -1,6 +1,6 @@
 import { ChatMarkdown } from "@/components/chat-markdown";
 /** Accessible MiniMe slide-over with starter prompts, streamed replies, and sources.
- * Props: open state, language, translated labels, and optional contextual prompt.
+ * Props: open state, language, and translated labels.
  */
 import { memo, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowUpRight, Bot, LoaderCircle, Send } from "lucide-react";
@@ -22,9 +22,8 @@ interface MiniMeDrawerProps {
   open: boolean;
   language: Language;
   copy: PortfolioCopy;
-  initialPrompt: string | null;
   onOpenChange: (open: boolean) => void;
-  onPromptHandled: (prompt: null) => void;
+  onCloseAutoFocus: (event: Event) => void;
 }
 
 interface AssistantMessage {
@@ -89,9 +88,8 @@ export function MiniMeDrawer({
   open,
   language,
   copy,
-  initialPrompt,
   onOpenChange,
-  onPromptHandled,
+  onCloseAutoFocus,
 }: MiniMeDrawerProps) {
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [input, setInput] = useState("");
@@ -106,7 +104,7 @@ export function MiniMeDrawer({
   }, [messages, streaming]);
 
   const sendMessage = useCallback(
-    async (rawMessage: string) => {
+    async (rawMessage: string, languageMode: "auto" | "ui" = "auto") => {
       const message = rawMessage.trim();
       if (!message || streamingRef.current) return;
 
@@ -132,7 +130,7 @@ export function MiniMeDrawer({
               item.id === assistantId ? { ...item, content: item.content + chunk } : item,
             ),
           );
-        }, historyRef.current, pace);
+        }, historyRef.current, pace, languageMode);
         if (answer.trim()) {
           const assistant: ChatTurn = { role: "assistant", content: Array.from(answer.trim()).slice(0, 2000).join("") };
           const visitor: ChatTurn = { role: "user", content: message };
@@ -162,12 +160,6 @@ export function MiniMeDrawer({
     },
     [language, copy.assistant.interrupted],
   );
-
-  useEffect(() => {
-    if (!open || !initialPrompt) return;
-    void sendMessage(initialPrompt);
-    onPromptHandled(null);
-  }, [initialPrompt, onPromptHandled, open, sendMessage]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -199,7 +191,13 @@ export function MiniMeDrawer({
           <Bot aria-hidden="true" /> MiniMe
         </Button>
       </SheetTrigger>
-      <SheetContent className="chat-drawer sm:max-w-none" side="right">
+      <SheetContent
+        className="chat-drawer sm:max-w-none"
+        overlayClassName="chat-overlay"
+        closeLabel={copy.assistant.close}
+        onCloseAutoFocus={onCloseAutoFocus}
+        side="right"
+      >
         <SheetHeader className="chat-header">
           <div className="chat-identity">
             <span className="chat-mark">
@@ -210,7 +208,7 @@ export function MiniMeDrawer({
               <SheetTitle className="chat-title">{copy.assistant.title}</SheetTitle>
             </div>
             <span className="chat-status">
-              <span aria-hidden="true" /> ONLINE
+              <span aria-hidden="true" /> {copy.assistant.online}
             </span>
           </div>
           <SheetDescription className="chat-description">
@@ -228,7 +226,7 @@ export function MiniMeDrawer({
                   className="starter-chip"
                   disabled={streaming}
                   key={prompt}
-                  onClick={() => void sendMessage(prompt)}
+                  onClick={() => void sendMessage(prompt, "ui")}
                   size="sm"
                   variant="outline"
                 >
@@ -263,7 +261,7 @@ export function MiniMeDrawer({
                       className="starter-chip h-auto whitespace-normal text-left"
                       size="sm"
                       variant="outline"
-                      onClick={() => void sendMessage(prompt)}
+                      onClick={() => void sendMessage(prompt, "ui")}
                     >
                       {prompt}
                     </Button>

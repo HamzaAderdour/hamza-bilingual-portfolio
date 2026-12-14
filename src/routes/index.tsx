@@ -2,8 +2,9 @@ import { useScrollToTop } from "@/lib/scroll-to-top";
 /** Home page composition and state for the bilingual Hamza Aderdour portfolio.
  * Props: none; owns language, repository loading, and the MiniMe drawer state.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
 
 import { ContactSection } from "@/components/contact-section";
 import { EducationSection, SkillsSection } from "@/components/education-section";
@@ -14,9 +15,22 @@ import { PortfolioHeader } from "@/components/portfolio-header";
 import { ProjectsSection } from "@/components/projects-section";
 import { portfolioCopy, type Language } from "@/lib/portfolio-i18n";
 import { localAsset, portfolioProfile, resumeUrl } from "@/lib/portfolio-profile";
-import { fetchFeaturedProjects, fetchPortfolioContent, portfolioAssetUrl, type ContentResponse, type FeaturedProjectsResponse } from "@/services/api";
+import { fetchFeaturedProjects, fetchPortfolioContent, portfolioAssetUrl, readPortfolioContent, type ContentResponse, type FeaturedProjectsResponse } from "@/services/api";
+
+const loadPortfolio = createServerFn().handler(async (): Promise<ContentResponse | null> => {
+  const { proxyApi } = await import("@/lib/api-proxy.server");
+  try {
+    const response = await proxyApi(new Request("http://localhost/api/portfolio/content", {
+      signal: AbortSignal.timeout(1000),
+    }), undefined);
+    return response.ok ? await readPortfolioContent(response) : null;
+  } catch {
+    return null;
+  }
+});
 
 export const Route = createFileRoute("/")({
+  loader: () => loadPortfolio(),
   head: () => ({
     meta: [
       { title: "Hamza Aderdour — Data & AI Engineering" },
@@ -42,10 +56,11 @@ function Index() {
   const scrollToTop = useScrollToTop();
   const [language, setLanguage] = useState<Language>("fr");
   const [chatOpen, setChatOpen] = useState(false);
-  const [chatPrompt, setChatPrompt] = useState<string | null>(null);
+  const chatOpener = useRef<HTMLElement | null>(null);
   const [projectResult, setProjectResult] = useState<FeaturedProjectsResponse | null>(null);
   const [projectsLoading, setProjectsLoading] = useState(true);
-  const [live, setLive] = useState<ContentResponse>();
+  const initialContent = Route.useLoaderData();
+  const [live, setLive] = useState(initialContent);
   const profile = live?.content ?? portfolioProfile;
   const copy = useMemo(() => {
     const base = portfolioCopy[language];
@@ -57,18 +72,25 @@ function Index() {
   }, [language, profile]);
   const portraitUrl = live?.assets.portrait
     ? portfolioAssetUrl("portrait", live.assets.portrait)
-    : localAsset(portfolioProfile.portrait);
+    : live ? localAsset(portfolioProfile.portrait) : "";
 
   useEffect(() => {
-    const controller = new AbortController();
-    const refresh = () => void fetchPortfolioContent(controller.signal).then(setLive).catch(() => {});
-    refresh();
+    let controller: AbortController | undefined;
+    const refresh = () => {
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      void fetchPortfolioContent(request.signal).then((result) => {
+        if (!request.signal.aborted) setLive(result);
+      }).catch(() => {});
+    };
+    if (!initialContent) refresh();
     window.addEventListener("focus", refresh);
     return () => {
-      controller.abort();
+      controller?.abort();
       window.removeEventListener("focus", refresh);
     };
-  }, []);
+  }, [initialContent]);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -100,7 +122,7 @@ function Index() {
       { threshold: 0.15 },
     );
     for (const card of document.querySelectorAll(
-      ".section-heading, .experience-item, .project-item:not(.project-skeleton), .education-card, .skill-card, .contact-form",
+      ".section-heading, .experience-item:not(:first-child), .project-item:not(.project-skeleton), .education-card, .skill-card, .contact-form",
     )) {
       if (
         !card.classList.contains("portfolio-revealed") &&
@@ -113,11 +135,16 @@ function Index() {
     return () => observer.disconnect();
   }, [projectResult, language, live?.revision]);
 
-  const openAssistant = useCallback((prompt?: string) => {
-    setChatPrompt(prompt ?? null);
+  const openChat = useCallback((opener: HTMLButtonElement) => {
+    chatOpener.current = opener;
     setChatOpen(true);
   }, []);
-  const openChat = useCallback(() => openAssistant(), [openAssistant]);
+  const restoreChatFocus = useCallback((event: Event) => {
+    if (!chatOpener.current?.isConnected) return;
+    event.preventDefault();
+    chatOpener.current.focus();
+    chatOpener.current = null;
+  }, []);
 
   return (
     <main className="portfolio-page" id="top" tabIndex={-1}>
@@ -125,7 +152,6 @@ function Index() {
         copy={copy}
         cvUrl={resumeUrl(language, live?.assets)}
         language={language}
-        onAsk={openChat}
         onLanguageChange={setLanguage}
       />
       <HeroSection
@@ -137,28 +163,28 @@ function Index() {
         onAsk={openChat}
         phone={profile.phone}
       />
-      <ExperienceSection copy={copy} language={language} items={projectResult?.projects ?? []} onAskAbout={openAssistant} />
+      <ExperienceSection copy={copy} language={language} items={projectResult?.projects ?? []} />
       <ProjectsSection
-        onAskAbout={openAssistant}
         copy={copy}
         language={language}
         loading={projectsLoading}
         result={projectResult}
       />
       <SkillsSection language={language} skills={profile.skills} />
-      <EducationSection copy={copy} />
+      <EducationSection copy={copy} language={language} languages={profile.languages} />
       <ContactSection
         copy={copy}
+        githubUsername={portfolioProfile.githubUsername}
         email={profile.email}
         linkedinUrl={profile.linkedinUrl}
         phone={profile.phone}
       />
       <footer className="site-footer">
         <div className="site-wrap footer-inner">
-          <a className="brand-lockup" href="#top" onClick={scrollToTop} aria-label="Hamza Aderdour — home">
+          <a className="brand-lockup" href="#top" onClick={scrollToTop} aria-label={copy.header.home}>
             <span className="brand-glyph">HA</span>
             <span className="brand-divider" aria-hidden="true" />
-            <span className="brand-caption">DATA / AI</span>
+            <span className="brand-caption">{copy.header.brand}</span>
           </a>
           <p>{copy.footer.note}</p>
           <a className="footer-top-link" href="#top" onClick={scrollToTop}>
@@ -169,10 +195,9 @@ function Index() {
       </footer>
       <MiniMeDrawer
         copy={copy}
-        initialPrompt={chatPrompt}
         language={language}
         onOpenChange={setChatOpen}
-        onPromptHandled={setChatPrompt}
+        onCloseAutoFocus={restoreChatFocus}
         open={chatOpen}
       />
     </main>

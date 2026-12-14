@@ -4,7 +4,7 @@
 import { CardCover } from "./card-cover";
 import { portfolioProfile } from "@/lib/portfolio-profile";
 import { memo } from "react";
-import { ArrowUpRight, FolderGit2, MessageSquareText, Star } from "lucide-react";
+import { ArrowUpRight, Star } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { Language, PortfolioCopy } from "@/lib/portfolio-i18n";
@@ -16,7 +16,6 @@ interface ProjectsSectionProps {
   language: Language;
   result: FeaturedProjectsResponse | null;
   loading: boolean;
-  onAskAbout: (prompt: string) => void;
 }
 
 const projectGrid = "project-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12";
@@ -27,7 +26,6 @@ export const ProjectsSection = memo(function ProjectsSection({
   language,
   result,
   loading,
-  onAskAbout,
 }: ProjectsSectionProps) {
   const projects = result?.source === "github" ? result.projects.filter((project) => project.category !== "internship") : [];
 
@@ -69,33 +67,39 @@ export const ProjectsSection = memo(function ProjectsSection({
           <div className={projectGrid}>
             {projects.map((project) => {
               const title = projectTitle(project, language);
+              const primaryStack = project.language && !/^(other|autre)$/i.test(project.language.trim())
+                ? project.language : project.stack?.[0];
               return (
                 <article
                   className="project-item lg:col-span-6"
                   key={project.name}
                 >
-                  <CardCover src={project.coverImageUrl} seed={title} repositoryUrl={project.repositoryUrl} />
-                  <div className="project-item-top">
-                    <span className="aside-icon">
-                      <FolderGit2 aria-hidden="true" />
-                    </span>
-                    {project.domain && <span className="domain-badge">{project.domain}</span>}
-                  </div>
+                  <CardCover
+                    src={project.coverImageUrl}
+                    seed={title}
+                    alt={copy.projects.coverAlt.replace("{title}", title)}
+                    repositoryUrl={project.repositoryUrl}
+                  />
+                  {project.domain && (
+                    <p className="domain-badge">
+                      {language === "en" ? project.domain : copy.projects.category}
+                    </p>
+                  )}
                   <h3>{title}</h3>
                   <p className="project-description">
-                    {project[`summary_${language}`] || project.description || copy.projects.untagged}
+                    {project[`summary_${language}`] || project.description || copy.projects.noDescription}
                   </p>
-                  <div className="project-meta">
-                    <span className="project-language">
-                      {project.language ?? copy.projects.untagged}
-                    </span>
-                    {typeof project.stars === "number" && (
-                      <span className="project-stars">
-                        <Star aria-hidden="true" />
-                        {project.stars} {copy.projects.stars}
-                      </span>
-                    )}
-                  </div>
+                  {(primaryStack || (project.stars ?? 0) >= 5) && (
+                    <div className="project-meta">
+                      {primaryStack && <span className="project-language">{primaryStack}</span>}
+                      {project.stars !== undefined && project.stars >= 5 && (
+                        <span className="project-stars">
+                          <Star aria-hidden="true" />
+                          {project.stars} {copy.projects.stars}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <div className="project-tags">
                     {[
                       ...new Set([
@@ -108,28 +112,16 @@ export const ProjectsSection = memo(function ProjectsSection({
                       </span>
                     ))}
                   </div>
-                  <div className="project-links">
-                    <Button
-                      size="sm"
-                      className="ask-pill"
-                      variant="outline"
-                      onClick={() =>
-                        onAskAbout(
-                          copy.assistant.aboutExperiencePrompt.replace("{title}", title),
-                        )
-                      }
-                    >
-                      <MessageSquareText aria-hidden="true" /> {copy.header.ask}
-                    </Button>
-                    {project.demoUrl && (
+                  {project.demoUrl && (
+                    <div className="project-links">
                       <Button asChild className="project-link" size="sm" variant="ghost">
                         <a href={project.demoUrl} target="_blank" rel="noreferrer">
                           {copy.projects.demo}
                           <ArrowUpRight aria-hidden="true" />
                         </a>
                       </Button>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </article>
               );
             })}

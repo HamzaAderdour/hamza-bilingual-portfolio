@@ -1,4 +1,5 @@
 import json
+from copy import deepcopy
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -121,11 +122,64 @@ async def seed_content(connection):
     row = (await connection.execute(
         select(table.c.content, table.c.revision).where(table.c.id == 1).with_for_update()
     )).one()
-    if "languages" not in row.content:
+    content = refreshed_defaults(row.content)
+    if content != row.content:
         await connection.execute(update(table).where(table.c.id == 1).values(
-            content={**row.content, "languages": DEFAULTS["languages"]},
-            revision=row.revision + 1,
+            content=content, revision=row.revision + 1,
         ))
+
+
+def refreshed_defaults(existing):
+    content = deepcopy(existing)
+    content.setdefault("languages", DEFAULTS["languages"])
+    old_bio = {
+        "en": {
+            "availability": "Jan/Feb 2027 — 6-Month PFE",
+            "introduction": "I design dependable data platforms and practical AI systems — from real-time pipelines to decision-ready tools.",
+        },
+        "fr": {
+            "availability": "Janv./févr. 2027 — PFE de 6 mois",
+            "introduction": "Je conçois des plateformes data fiables et des systèmes d’IA pragmatiques — des flux temps réel aux outils d’aide à la décision.",
+            "subheadline": "Data Engineering, IA et EPM",
+        },
+    }
+    for locale, shipped_fields in old_bio.items():
+        for field, old in shipped_fields.items():
+            if content["bio"][locale][field] == old:
+                content["bio"][locale][field] = DEFAULTS["bio"][locale][field]
+
+    old_degrees = (
+        {
+            "en": {"period": "2024 – Present", "school": "FST El Mohammedia",
+                   "name": "Engineering cycle in Data Science and Computer Science"},
+            "fr": {"period": "2024 – Présent", "school": "FST El Mohammedia",
+                   "name": "Cycle ingénieur en science des données et informatique"},
+        },
+        {"en": {"name": "Bachelor’s in Science and Computer Techniques", "school": "FST Béni Mellal"}},
+    )
+    for degree in content["education"]:
+        for shipped, refreshed in zip(old_degrees, DEFAULTS["education"]):
+            for locale, fields in shipped.items():
+                current = degree[locale]
+                if current["school"] not in {fields["school"], refreshed[locale]["school"]}:
+                    continue
+                if current["name"] not in {fields["name"], refreshed[locale]["name"]}:
+                    if current["school"] == "FST El Mohammedia":
+                        current["school"] = "FST Mohammedia"
+                    continue
+                for field, old in fields.items():
+                    if current[field] == old:
+                        current[field] = refreshed[locale][field]
+
+    old_descriptions = {
+        "qdrant": "Recherche vectorielle pour la génération augmentée par récupération.",
+        "apachekafka": "Diffusion d’événements et ingestion temps réel.",
+    }
+    defaults_by_icon = {skill["icon"]: skill for skill in DEFAULTS["skills"]}
+    for skill in content["skills"]:
+        if skill["fr"] == old_descriptions.get(skill["icon"]):
+            skill["fr"] = defaults_by_icon[skill["icon"]]["fr"]
+    return content
 
 
 async def current_content(runtime):

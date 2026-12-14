@@ -26,7 +26,11 @@ export const SkillsSection = memo(function SkillsSection({ language, skills }: {
   );
 });
 
-export const EducationSection = memo(function EducationSection({ copy }: { copy: PortfolioCopy }) {
+export const EducationSection = memo(function EducationSection({ copy, language, languages }: {
+  copy: PortfolioCopy;
+  language: Language;
+  languages: PortfolioContent["languages"];
+}) {
   return (
     <section className="section-block" id="education" aria-labelledby="education-title">
       <div className="site-wrap">
@@ -40,6 +44,19 @@ export const EducationSection = memo(function EducationSection({ copy }: { copy:
             </li>
           ))}
         </ol>
+        {languages.length > 0 && (
+          <div className="spoken-languages">
+            <h3>{copy.education.spokenLanguages}</h3>
+            <dl>
+              {languages.map((item) => (
+                <div key={item.id}>
+                  <dt>{item[`name_${language}`]}</dt>
+                  <dd>{item[`level_${language}`]}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
       </div>
     </section>
   );

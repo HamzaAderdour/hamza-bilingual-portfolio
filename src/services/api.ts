@@ -19,9 +19,12 @@ export interface ChatResponse {
   sources: ChatSource[];
 }
 
+const mailbox = /^[A-Za-z0-9!#$%&'*+\/=?^_\x60{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+\/=?^_\x60{|}~-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+
 export const contactNoteSchema = z.object({
   name: z.string().trim().min(2).max(80),
-  companyOrEmail: z.string().trim().min(3).max(120),
+  email: z.string().trim().max(120).regex(mailbox).refine((value) => (value.split("@")[0]?.length ?? 0) <= 64),
+  company: z.string().trim().max(120).optional(),
   message: z.string().trim().min(10).max(1200),
 });
 
@@ -147,6 +150,7 @@ export async function streamChatMessage(
   onChunk: (chunk: string) => void,
   history: readonly ChatTurn[] = [],
   pace = true,
+  languageMode: "auto" | "ui" = "auto",
 ): Promise<ChatResponse> {
   const safeMessage = z.string().trim().min(1).max(500).parse(message);
   const recent = chatHistorySchema.parse(history);
@@ -155,7 +159,7 @@ export async function streamChatMessage(
     try {
       response = await fetch(`${apiBase()}/assistant/stream`, {
         method: "POST", headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
-        body: JSON.stringify({ message: safeMessage, language, ...(!pace && { pace }), ...(recent.length && { history: recent }) }),
+        body: JSON.stringify({ message: safeMessage, language, ...(languageMode === "ui" && { language_mode: languageMode }), ...(!pace && { pace }), ...(recent.length && { history: recent }) }),
       });
     } catch (error) {
       if (!(error instanceof TypeError)) throw error;
@@ -207,13 +211,13 @@ export async function streamChatMessage(
 }
 
 export async function submitContactNote(input: unknown): Promise<{ mode: "live" | "mock" }> {
-  const { name, companyOrEmail: contact, message } = contactNoteSchema.parse(input);
+  const { name, email, company, message } = contactNoteSchema.parse(input);
   if (!apiBase()) return { mode: "mock" };
   let response: Response;
   try {
     response = await fetch(`${apiBase()}/contact-notes`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, contact, message }),
+      body: JSON.stringify({ name, email, ...(company && { company }), message }),
     });
   } catch (error) {
     if (error instanceof TypeError) return { mode: "mock" };
@@ -265,7 +269,8 @@ export const uploadLimits = { pdf: 4_000_000, image: 3_000_000 };
 const sessionSchema = z.object({ enabled: z.boolean(), authenticated: z.boolean() });
 const inboxSchema = z.object({
   items: z.array(z.object({
-    id: z.number(), name: z.string(), contact: z.string(), message: z.string(), created_at: z.string(),
+    id: z.number(), name: z.string(), contact: z.string(), email: z.string().nullish(), company: z.string().nullish(),
+    message: z.string(), created_at: z.string(),
   })),
   next: z.number().nullable(),
 });
@@ -291,8 +296,12 @@ function jsonBody(method: string, data: unknown): RequestInit {
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) };
 }
 
+export async function readPortfolioContent(response: Response) {
+  return contentResponse.parse(await response.json());
+}
+
 export async function fetchPortfolioContent(signal?: AbortSignal) {
-  return contentResponse.parse(await (await requestApi("/portfolio/content", signal ? { signal } : undefined)).json());
+  return readPortfolioContent(await requestApi("/portfolio/content", { signal: signal ?? null, cache: "no-store" }));
 }
 
 export function portfolioAssetUrl(key: AssetKey, version: string) {

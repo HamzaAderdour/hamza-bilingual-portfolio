@@ -406,7 +406,10 @@ function InboxPanel({ busy, perform }: ActionProps) {
     {page?.items.map((note) => (
       <article className="admin-group" key={note.id}>
         <header className="admin-header">
-          <div><h3>{note.name}</h3><p>{note.contact}</p>
+          <div><h3>{note.name}</h3>
+            {note.email ? <p>Email: <a href={`mailto:${encodeURIComponent(note.email)}`}>{note.email}</a></p>
+              : <p>Legacy contact: {note.contact}</p>}
+            {note.company && <p>Company: {note.company}</p>}
             <time dateTime={note.created_at}>{new Date(note.created_at).toLocaleString()}</time></div>
           <Button disabled={busy} variant="outline" onClick={() => {
             if (!window.confirm("Permanently delete this recruiter note?")) return;

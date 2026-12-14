@@ -19,7 +19,7 @@ describe("portfolio services", () => {
   it("rejects contact notes with fewer than ten message characters", () => {
     const result = contactNoteSchema.safeParse({
       name: "Amina",
-      companyOrEmail: "amina@example.com",
+      email: "amina@example.com",
       message: "Too short",
     });
 
@@ -60,16 +60,33 @@ describe("live portfolio API", () => {
   });
 
   it("maps trimmed form fields and distinguishes persistence from offline preview", async () => {
-    const note = { name: " Test ", companyOrEmail: " Example ", message: "Hello portfolio!" };
+    const note = { name: " Test ", email: " test+jobs@example.com ", company: " Example ", message: "Hello portfolio!" };
     request.mockResolvedValueOnce(new Response(null, { status: 201 }));
     expect(await submitContactNote(note)).toEqual({ mode: "live" });
     expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({
-      name: "Test", contact: "Example", message: note.message,
+      name: "Test", email: "test+jobs@example.com", company: "Example", message: note.message,
     });
     request.mockRejectedValueOnce(new TypeError("Offline"));
     expect(await submitContactNote(note)).toEqual({ mode: "mock" });
     request.mockResolvedValueOnce(new Response(null, { status: 422 }));
     await expect(submitContactNote(note)).rejects.toThrow();
+  });
+
+  it("locks the locale for preset prompts only", async () => {
+    const terminal = '{"type":"sources","sources":[]}';
+    request.mockImplementation(async () => new Response(terminal));
+    await streamChatMessage("HR summary", "en", vi.fn(), [], false, "ui");
+    await streamChatMessage("Bonjour", "en", vi.fn());
+    const [preset, typed] = request.mock.calls.map((call) => JSON.parse(String(call[1]?.body)));
+    expect(preset).toEqual({ message: "HR summary", language: "en", language_mode: "ui", pace: false });
+    expect(typed).toEqual({ message: "Bonjour", language: "en" });
+  });
+
+  it("validates email independently of optional company", () => {
+    const note = { name: "Test", message: "Hello portfolio!", email: "name+jobs@example.org" };
+    expect(contactNoteSchema.safeParse(note).success).toBe(true);
+    expect(contactNoteSchema.safeParse({ ...note, email: "Example", company: "Recruiting" }).success).toBe(false);
+    expect(contactNoteSchema.safeParse({ ...note, email: "user@example.org\nother@example.org" }).success).toBe(false);
   });
 
   it("decodes split multibyte tokens and a terminal event without a newline", async () => {

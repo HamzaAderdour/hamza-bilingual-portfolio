@@ -158,6 +158,8 @@ async def test_paginated_inbox_and_delete(dashboard):
     assert len(response["items"]) == 25 and response["items"][0]["name"] == "Sender 26"
     tail = (await http.get("/admin/contact-notes", params={"before": response["next"]})).json()
     assert len(tail["items"]) == 2 and tail["next"] is None
+    assert tail["items"][0]["contact"] == "Test"
+    assert tail["items"][0]["email"] is None and tail["items"][0]["company"] is None
     latest = response["items"][0]["id"]
     assert (await http.delete(f"/admin/contact-notes/{latest}")).status_code == 204
     assert (await http.delete(f"/admin/contact-notes/{latest}")).status_code == 404
@@ -209,9 +211,9 @@ async def test_languages_and_icon_save_refreshes_answers_and_prompt(dashboard):
     assert saved["languages"] == entries and saved["skills"][0]["icon"] == "apachespark"
 
     for question, ui_language, expected in [
-        ("What languages does Hamza speak?", "fr", "**English** — Advanced C1"),
-        ("Quel est son niveau en anglais ?", "en", "**Anglais** — Avancé C1"),
-        ("Does Hamza speak Spanish?", "en", "**Spanish** — Intermediate B1"),
+        ("What languages does Hamza speak?", "fr", "**English** · Advanced C1"),
+        ("Quel est son niveau en anglais ?", "en", "**Anglais** · Avancé C1"),
+        ("Does Hamza speak Spanish?", "en", "**Spanish** · Intermediate B1"),
     ]:
         reply = await http.post("/assistant/stream", json={"message": question, "language": ui_language})
         events = [json.loads(line) for line in reply.text.splitlines()]
@@ -232,3 +234,33 @@ async def test_languages_and_icon_save_refreshes_answers_and_prompt(dashboard):
     assert reply.status_code == 200
     prompt = create.await_args.kwargs["messages"][0]["content"]
     assert json.loads(prompt.split("Verified profile: ", 1)[1])["languages"] == entries
+
+
+async def test_shipped_copy_migration_preserves_custom_values(dashboard):
+    http, app, engine = dashboard
+    legacy = deepcopy(DEFAULTS)
+    legacy["bio"]["en"]["availability"] = "Jan/Feb 2027 — 6-Month PFE"
+    legacy["bio"]["fr"]["availability"] = "Personnalisé"
+    legacy["education"][0]["en"].update(
+        school="FST El Mohammedia", name="Engineering cycle in Data Science and Computer Science",
+        period="My custom dates",
+    )
+    kafka = next(skill for skill in legacy["skills"] if skill["icon"] == "apachekafka")
+    kafka["fr"] = "Diffusion d’événements et ingestion temps réel."
+    legacy["languages"] = []
+    async with app.state.runtime.sessions.begin() as session:
+        row = await session.get(PortfolioContent, 1)
+        row.content = legacy
+    async with engine.begin() as connection:
+        await seed_content(connection)
+        await seed_content(connection)
+
+    saved = (await http.get("/portfolio/content")).json()
+    assert saved["revision"] == 2
+    assert saved["content"]["bio"]["en"]["availability"] == DEFAULTS["bio"]["en"]["availability"]
+    assert saved["content"]["bio"]["fr"]["availability"] == "Personnalisé"
+    assert saved["content"]["education"][0]["en"] == {
+        **DEFAULTS["education"][0]["en"], "period": "My custom dates",
+    }
+    assert saved["content"]["skills"] == DEFAULTS["skills"]
+    assert saved["content"]["languages"] == []

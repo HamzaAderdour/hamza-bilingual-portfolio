@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowUpRight, CircuitBoard, Github } from "lucide-react";
 
-export function CardCover({ src, seed, repositoryUrl }: { src?: string | null | undefined; seed: string; repositoryUrl?: string | undefined }) {
+export function CardCover({ src, seed, alt, repositoryUrl }: { alt: string; src?: string | null | undefined; seed: string; repositoryUrl?: string | undefined }) {
   const [failed, setFailed] = useState("");
   return (
     <div
@@ -10,7 +10,7 @@ export function CardCover({ src, seed, repositoryUrl }: { src?: string | null | 
     >
       <CircuitBoard aria-hidden="true" />
       {src && src !== failed && (
-        <img src={src} alt="" loading="lazy" onError={() => setFailed(src)} />
+        <img src={src} alt={alt} loading="lazy" onError={() => setFailed(src)} />
       )}
       {repositoryUrl && (
         <a className="cover-repo" href={repositoryUrl} target="_blank" rel="noreferrer">

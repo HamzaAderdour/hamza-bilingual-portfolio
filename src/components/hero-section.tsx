@@ -13,7 +13,6 @@ import {
   Phone,
 } from "lucide-react";
 
-import { portfolioProfile, localAsset } from "@/lib/portfolio-profile";
 import { Button } from "@/components/ui/button";
 import type { PortfolioCopy } from "@/lib/portfolio-i18n";
 
@@ -24,7 +23,7 @@ interface HeroSectionProps {
   phone: string;
   linkedinUrl: string;
   githubUsername: string;
-  onAsk: () => void;
+  onAsk: (opener: HTMLButtonElement) => void;
 }
 
 export const HeroSection = memo(function HeroSection({
@@ -67,7 +66,7 @@ export const HeroSection = memo(function HeroSection({
           <p className="hero-description">{copy.hero.introduction}</p>
 
           <div className="hero-actions">
-            <Button className="hero-primary" onClick={onAsk} size="lg">
+            <Button className="hero-primary" onClick={(event) => onAsk(event.currentTarget)} size="lg">
               <MessageSquareText aria-hidden="true" />
               {copy.hero.askButton}
               <ArrowDownRight aria-hidden="true" />
@@ -102,35 +101,37 @@ export const HeroSection = memo(function HeroSection({
                   : copy.hero.phoneUnavailable}
               {phone && <Copy aria-hidden="true" className="copy-hint" />}
             </Button>
-            {linkedinUrl ? (
-              <Button asChild className="linkedin-button" variant="ghost">
-                <a href={linkedinUrl} target="_blank" rel="noreferrer">
-                  <Linkedin aria-hidden="true" />
-                  <span>{copy.hero.linkedin}</span>
-                </a>
-              </Button>
-            ) : (
-              <Button
-                aria-label={copy.hero.linkedinUnavailable}
-                className="linkedin-button"
-                disabled
-                variant="ghost"
-              >
-                <Linkedin aria-hidden="true" />
-                <span>{copy.hero.linkedinUnavailable}</span>
-              </Button>
-            )}
-            {githubUsername && (
-              <Button asChild className="linkedin-button" variant="ghost">
-                <a
-                  href={`https://github.com/${encodeURIComponent(githubUsername)}`}
-                  target="_blank"
-                  rel="noreferrer"
+            <div className="hero-socials">
+              {linkedinUrl ? (
+                <Button asChild className="linkedin-button" variant="ghost">
+                  <a href={linkedinUrl} target="_blank" rel="noreferrer">
+                    <Linkedin aria-hidden="true" />
+                    <span>{copy.hero.linkedin}</span>
+                  </a>
+                </Button>
+              ) : (
+                <Button
+                  aria-label={copy.hero.linkedinUnavailable}
+                  className="linkedin-button"
+                  disabled
+                  variant="ghost"
                 >
-                  <Github aria-hidden="true" /> GitHub
-                </a>
-              </Button>
-            )}
+                  <Linkedin aria-hidden="true" />
+                  <span>{copy.hero.linkedinUnavailable}</span>
+                </Button>
+              )}
+              {githubUsername && (
+                <Button asChild className="linkedin-button" variant="ghost">
+                  <a
+                    href={`https://github.com/${encodeURIComponent(githubUsername)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <Github aria-hidden="true" /> GitHub
+                  </a>
+                </Button>
+              )}
+            </div>
           </div>
           <p aria-live="polite" className="copy-feedback">
             {copyFailed ? copy.hero.copyFailed : copied ? copy.hero.copied : ""}
@@ -144,14 +145,7 @@ export const HeroSection = memo(function HeroSection({
               key={portraitUrl}
               src={portraitUrl}
               alt={copy.hero.headline}
-              onError={(event) => {
-                const bundled = localAsset(portfolioProfile.portrait);
-                if (bundled && event.currentTarget.getAttribute("src") !== bundled) {
-                  event.currentTarget.src = bundled;
-                } else {
-                  event.currentTarget.hidden = true;
-                }
-              }}
+              onError={(event) => { event.currentTarget.hidden = true; }}
             />
           )}
         </div>

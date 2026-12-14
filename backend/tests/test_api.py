@@ -34,11 +34,11 @@ async def client(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "field,lo,hi", [("name", 2, 80), ("contact", 3, 120), ("message", 10, 1200)]
+    "field,lo,hi", [("name", 2, 80), ("message", 10, 1200)]
 )
 async def test_note_bounds(client, field, lo, hi):
     http, _, _ = client
-    data = dict(name="Test", contact="Example", message="Test opportunity")
+    data = dict(name="Test", email="test@example.org", message="Test opportunity")
     for size in (lo, hi):
         assert getattr(api.Note(**(data | {field: "x" * size})), field) == "x" * size
     for size in (lo - 1, hi + 1):
@@ -53,7 +53,7 @@ async def test_contact_commit_before_alert(client, monkeypatch):
 
     @asynccontextmanager
     async def begin():
-        yield SimpleNamespace(add=lambda note: events.append(note.contact))
+        yield SimpleNamespace(add=lambda note: events.append((note.email, note.company, note.contact)))
         events.append("commit")
 
     app.state.runtime = SimpleNamespace(sessions=SimpleNamespace(begin=begin))
@@ -61,10 +61,10 @@ async def test_contact_commit_before_alert(client, monkeypatch):
     monkeypatch.setattr(api, "notify", lambda *_: events.append("alert"))
     response = await http.post(
         "/contact-notes",
-        json=dict(name="Test", contact=" Example ", message="Hello portfolio"),
+        json=dict(name="Test", email=" visitor@example.org ", company=" Example ", message="Hello portfolio"),
     )
     assert response.status_code == 201
-    assert events == ["Example", "commit", "alert"]
+    assert events == [("visitor@example.org", "Example", "visitor@example.org"), "commit", "alert"]
 
 
 async def test_stream_contract(client, monkeypatch):
@@ -142,15 +142,9 @@ async def test_health(client):
     assert response.json() == {"status": "ok"}
 
 
-@pytest.mark.parametrize(
-    ("contact", "sender"),
-    [
-        ("person+jobs@example.org", "alerts@example.org"),
-        ("R&D <Company>", ""),
-        ("person@example.org\nBcc: other@example.org", ""),
-    ],
-)
-def test_notification_email(client, monkeypatch, contact, sender):
+@pytest.mark.parametrize("sender", ["alerts@example.org", ""])
+def test_notification_email(client, monkeypatch, sender):
+    contact = "person+jobs@example.org"
     _, _, settings = client
     settings.smtp_host = "smtp.example.org"
     settings.smtp_port = 587
@@ -164,7 +158,8 @@ def test_notification_email(client, monkeypatch, contact, sender):
     )
     note = api.Note(
         name="A <B>\nC",
-        contact=contact,
+        email=contact,
+        company="R&D <Company>",
         message="Hello & welcome\n<script>text</script>",
     )
     api.notify(settings, note)
@@ -175,7 +170,7 @@ def test_notification_email(client, monkeypatch, contact, sender):
         mail["Subject"]
         == f"[MiniMe Portfolio] New message from A <B> C ({' '.join(contact.splitlines())})"
     )
-    assert mail.get("Reply-To") == (contact if sender else None)
+    assert mail["Reply-To"] == contact
     assert mail.get_content_type() == "multipart/alternative"
     plain, html = mail.iter_parts()
     assert plain.get_content_type() == "text/plain"
@@ -184,15 +179,15 @@ def test_notification_email(client, monkeypatch, contact, sender):
     body = html.get_content()
     assert "A &lt;B&gt;" in body
     assert "Hello &amp; welcome<br>&lt;script&gt;text&lt;/script&gt;" in body
-    if contact.startswith("R&D"):
-        assert "R&amp;D &lt;Company&gt;" in body
+    assert "R&amp;D &lt;Company&gt;" in body
+    assert "Company: R&D <Company>" in plain.get_content()
 
 
 @pytest.mark.parametrize(
     ("question", "expected"),
     [
         ("cAVA", "Bonjour"),
-        ("fin kay9ra hamza", "FST El Mohammedia"),
+        ("fin kay9ra hamza", "FST Mohammedia"),
         ("labas 3lik", "Salam"),
         ("hello", "Hi!"),
         ("Hello, when is Hamza available?", "Jan/Feb 2027"),
@@ -530,12 +525,9 @@ async def test_meta_uses_model_specific_questions_and_no_sources(client, monkeyp
     current.assert_not_awaited()
 
 
-@pytest.mark.parametrize("contact,reply_to", [
-    ("visitor+jobs@example.org", "visitor+jobs@example.org"),
-    ("Company name", None),
-    ("visitor@example.org\nBcc: other@example.org", None),
-])
-def test_resend_notification_payload(client, monkeypatch, contact, reply_to):
+@pytest.mark.parametrize("company", [None, "R&D <Company>"])
+def test_resend_notification_payload(client, monkeypatch, company):
+    email = "visitor+jobs@example.org"
     _, _, settings = client
     settings.resend_api_key = "test-resend-key"
     settings.contact_notify_to = "inbox@example.org"
@@ -545,7 +537,7 @@ def test_resend_notification_payload(client, monkeypatch, contact, reply_to):
     post = Mock(return_value=httpx.Response(200, json={"id": "email-id"}))
     monkeypatch.setattr(api.httpx, "post", post)
     message = "Hello & welcome\n<script>text</script>"
-    api.notify(settings, api.Note(name="A <B>", contact=contact, message=message))
+    api.notify(settings, api.Note(name="A <B>", email=email, company=company, message=message))
 
     url, = post.call_args.args
     assert url == "https://api.resend.com/emails"
@@ -554,7 +546,9 @@ def test_resend_notification_payload(client, monkeypatch, contact, reply_to):
     payload = args["json"]
     assert payload["from"] == settings.resend_from_email
     assert payload["to"] == ["inbox@example.org"]
-    assert payload.get("reply_to") == reply_to
+    assert payload["reply_to"] == email
+    assert ("R&amp;D &lt;Company&gt;" in payload["html"]) == bool(company)
+    assert ("Company:" in payload["text"]) == bool(company)
     assert "MiniMe Portfolio" in payload["subject"]
     assert "A &lt;B&gt;" in payload["html"]
     assert "&lt;script&gt;text&lt;/script&gt;" in payload["html"]
@@ -584,8 +578,60 @@ async def test_resend_failure_preserves_saved_response_and_redacts_provider_body
 
     app.state.runtime = SimpleNamespace(sessions=SimpleNamespace(begin=begin))
     monkeypatch.setattr(api.httpx, "post", rejected)
-    result = await http.post("/contact-notes", json=dict(name="Test", contact=contact, message=message))
+    result = await http.post("/contact-notes", json=dict(name="Test", email=contact, message=message))
     assert result.status_code == 201 and result.json() == {"mode": "live"}
     assert "Resend contact alert failed: HTTP 422 (validation_error)" in caplog.text
     for value in (contact, message, settings.resend_api_key):
         assert value not in caplog.text
+
+
+@pytest.mark.parametrize("fields", [
+    {}, {"contact": "Company only"}, {"email": "bad", "company": "R&D"},
+    {"email": "x" * 65 + "@example.org"}, {"email": "test@example.org", "company": "x" * 121},
+    {"email": "test@example.org\nBcc:someone@example.org"},
+    {"email": None, "contact": "old@example.org"},
+])
+async def test_contact_rejects_invalid_email_or_company(client, fields):
+    http, _, _ = client
+    response = await http.post("/contact-notes", json={
+        "name": "Recruiter", "message": "A real opportunity", **fields,
+    })
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Invalid contact details"}
+
+
+def test_old_form_accepts_only_an_email_and_company_is_optional():
+    note = api.Note(name="Recruiter", contact=" old@example.org ", message="A real opportunity")
+    assert note.email == "old@example.org" and note.company is None
+
+
+@pytest.mark.parametrize(("locale", "text"), [("en", "English"), ("fr", "French")])
+async def test_start_prompt_locale_reaches_both_providers(client, monkeypatch, locale, text):
+    http, app, _ = client
+    primary = AsyncMock(side_effect=RuntimeError("Force Gemini fallback"))
+
+    async def flash():
+        yield SimpleNamespace(text="A recruiter summary." if locale == "en" else "Un résumé pour les RH.")
+
+    fallback = AsyncMock(return_value=flash())
+    app.state.runtime = SimpleNamespace(
+        settings=SimpleNamespace(groq_model="primary", gemini_model="backup"),
+        groq=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=primary))),
+        gemini=SimpleNamespace(models=SimpleNamespace(generate_content_stream=fallback)),
+    )
+    monkeypatch.setattr(assistant, "evidence", AsyncMock(return_value=("[]", {})))
+    response = await http.post("/assistant/stream", json={
+        "message": "HR summary", "language": locale, "language_mode": "ui",
+        "history": [{"role": "user", "content": "Bonjour"}],
+    })
+    assert response.status_code == 200
+    instructions = primary.await_args.kwargs["messages"][0]["content"]
+    assert f"Reply exclusively in {text}" in instructions
+    assert fallback.await_args.kwargs["config"].system_instruction == instructions
+
+
+def test_locale_lock_covers_direct_replies_without_changing_freeform_language():
+    greeting = "bonjour"
+    assert assistant.direct_reply(greeting, "en", lock_language=True).startswith("Hi!")
+    assert assistant.direct_reply(greeting, "en").startswith("Bonjour")
+    assert assistant.direct_reply("Quelles langues parle Hamza ?", "en", lock_language=True).startswith("Hamza speaks")

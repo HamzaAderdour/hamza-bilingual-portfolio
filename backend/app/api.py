@@ -19,7 +19,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
 from google import genai
 from groq import AsyncGroq
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator, field_validator
 from qdrant_client import AsyncQdrantClient
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -33,13 +33,39 @@ from .chat_cache import ChatCache
 from .chat_timing import ChatTiming
 
 
+# Match a single bare mailbox, including plus-addressing and multi-label domains.
+ATOM = r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+"
+DOMAIN_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+EMAIL_ADDRESS = re.compile(rf"{ATOM}(?:\.{ATOM})*@{DOMAIN_LABEL}(?:\.{DOMAIN_LABEL})+")
+
+
 class Note(BaseModel):
+    @model_validator(mode="before")
+    @classmethod
+    def legacy_email(cls, value):
+        if isinstance(value, dict) and "email" not in value and "contact" in value:
+            return {**value, "email": value["contact"]}
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def valid_email(cls, value):
+        if not EMAIL_ADDRESS.fullmatch(value) or len(value.split("@", 1)[0]) > 64:
+            raise ValueError("Enter a valid email address")
+        return value
+
+    @field_validator("company")
+    @classmethod
+    def optional_company(cls, value):
+        return value or None
+
     name: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)
     ]
-    contact: Annotated[
+    email: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)
     ]
+    company: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] | None = None
     message: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=10, max_length=1200)
     ]
@@ -61,12 +87,7 @@ class Question(BaseModel):
     language: Literal["fr", "en"]
     history: list[ChatTurn] = Field(default_factory=list, max_length=6)
     pace: bool = True
-
-
-# Match a single bare mailbox, including plus-addressing and multi-label domains.
-ATOM = r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+"
-DOMAIN_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
-EMAIL_ADDRESS = re.compile(rf"{ATOM}(?:\.{ATOM})*@{DOMAIN_LABEL}(?:\.{DOMAIN_LABEL})+")
+    language_mode: Literal["auto", "ui"] = "auto"
 
 
 RESEND_ERROR_NAMES = {
@@ -109,15 +130,17 @@ def notify(settings, note):
     try:
         recipient = settings.contact_notify_to or settings.smtp_to
         name = " ".join(note.name.splitlines())
-        contact = " ".join(note.contact.splitlines())
-        subject = f"[MiniMe Portfolio] New message from {name} ({contact})"
-        reply_to = note.contact if EMAIL_ADDRESS.fullmatch(note.contact) else None
-        plain = f"Name: {note.name}\nContact: {note.contact}\n\n{note.message}"
+        subject = f"[MiniMe Portfolio] New message from {name} ({note.email})"
+        reply_to = note.email
+        company_text = f"Company: {note.company}\n" if note.company else ""
+        company_html = f"<p><strong>Company</strong><br>{escape(note.company)}</p>" if note.company else ""
+        plain = f"Name: {note.name}\nEmail: {note.email}\n{company_text}\n{note.message}"
         html = f"""<div style="max-width:560px;padding:24px;border:1px solid #d5dae0;border-radius:12px;font-family:Arial,sans-serif">
 <p style="color:#36567a">MiniMe Portfolio</p>
 <h2>New contact message</h2>
 <p><strong>Name</strong><br>{escape(note.name)}</p>
-<p><strong>Contact</strong><br>{escape(note.contact)}</p>
+<p><strong>Email</strong><br>{escape(note.email)}</p>
+{company_html}
 <p><strong>Message</strong><br>{"<br>".join(escape(note.message).splitlines())}</p>
 </div>"""
         if settings.resend_api_key:
@@ -128,8 +151,7 @@ def notify(settings, note):
         mail["From"] = formataddr(("MiniMe Portfolio", settings.smtp_from or settings.smtp_user))
         mail["To"] = recipient
         mail["Subject"] = subject
-        if reply_to:
-            mail["Reply-To"] = reply_to
+        mail["Reply-To"] = reply_to
         mail.set_content(plain)
         mail.add_alternative(html, subtype="html")
         transport = smtplib.SMTP_SSL if settings.smtp_port == 465 else smtplib.SMTP
@@ -143,6 +165,21 @@ def notify(settings, note):
         logging.getLogger(__name__).warning("%s contact alert failed (%s)", provider, type(exc).__name__)
 
 
+async def migrate_contact_notes(connection):
+    await connection.execute(text(
+        "ALTER TABLE contact_notes ADD COLUMN IF NOT EXISTS email VARCHAR(120), "
+        "ADD COLUMN IF NOT EXISTS company VARCHAR(120)"
+    ))
+    await connection.execute(
+        text(
+            "UPDATE contact_notes SET email = btrim(contact) "
+            "WHERE email IS NULL AND btrim(contact) ~ :mailbox "
+            "AND length(split_part(btrim(contact), '@', 1)) <= 64"
+        ),
+        {"mailbox": f"^{EMAIL_ADDRESS.pattern}$"},
+    )
+
+
 def create_app(settings=None):
     settings = settings or Settings()
 
@@ -153,6 +190,7 @@ def create_app(settings=None):
             async with engine.begin() as connection:
                 await connection.execute(text("SELECT pg_advisory_xact_lock(704216312)"))
                 await connection.run_sync(Base.metadata.create_all)
+                await migrate_contact_notes(connection)
                 await seed_content(connection)
                 await connection.execute(text("ALTER TABLE featured_projects ADD COLUMN IF NOT EXISTS cover_image_url TEXT"))
             async with AsyncExitStack() as stack:
@@ -189,6 +227,8 @@ def create_app(settings=None):
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request, exc):
+        if request.url.path == "/contact-notes":
+            return JSONResponse({"detail": "Invalid contact details"}, status_code=422)
         if request.url.path.startswith("/admin/"):
             return JSONResponse({"detail": "Invalid admin request"}, status_code=422)
         return await request_validation_exception_handler(request, exc)
@@ -248,7 +288,7 @@ def create_app(settings=None):
     @app.post("/contact-notes", status_code=201)
     async def contact(note: Note, tasks: BackgroundTasks):
         async with app.state.runtime.sessions.begin() as session:
-            session.add(Contact(**note.model_dump()))
+            session.add(Contact(contact=note.email, **note.model_dump()))
         smtp_ready = settings.smtp_host and (settings.smtp_from or settings.smtp_user)
         if (settings.contact_notify_to or settings.smtp_to) and (settings.resend_api_key or smtp_ready):
             tasks.add_task(notify, settings, note)
@@ -262,6 +302,7 @@ def create_app(settings=None):
         tokens = assistant.reply(
             runtime, question.message, question.language, sources,
             history=[turn.model_dump() for turn in question.history], timing=timing, pace=question.pace,
+            **({"lock_language": True} if question.language_mode == "ui" else {}),
         )
         try:
             first = await anext(tokens)

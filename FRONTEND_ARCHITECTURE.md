@@ -9,10 +9,10 @@
 
 ## Data and streaming
 
-- The public page applies bundled defaults immediately, then loads the saved portfolio content, featured repositories, and available assets. The profile adapter selects the best available localized CV.
-- The MiniMe drawer renders safe Markdown with raw HTML disabled. It sends up to six prior messages from completed exchanges as optional `history` and keeps that history in the open page. Reduced-motion requests send `pace: false`.
+- The public page reads saved CMS content during SSR with a bounded timeout. It renders the uploaded portrait with its asset hash in the URL, or a neutral frame while the result is unknown. Featured repositories still load in the browser, and the profile adapter selects the best available localized CV.
+- The MiniMe drawer renders safe Markdown with raw HTML disabled. It sends up to six prior messages from completed exchanges as optional `history` and keeps that history in the open page. Preset questions lock the reply to the UI language. Freeform questions follow the visitor’s message, using the UI language when ambiguous. Reduced-motion requests send `pace: false`.
 - The proxy forwards NDJSON without buffering. Token events carry visible reply text. A terminal sources event signals completion.
-- Contact submissions use the same-origin proxy. FastAPI validates and saves the note before dispatching the configured notification.
+- Contact submissions use the same-origin proxy. FastAPI validates the required email and optional company and saves the message before dispatching the configured notification. Existing inbox notes retain their original contact value.
 
 ## Deployment and administration
 

@@ -186,7 +186,7 @@ async def notes(before: Annotated[int | None, Query(gt=0)] = None, runtime=Depen
     async with runtime.sessions() as session:
         rows = (await session.scalars(query)).all()
         return {"items": [
-            dict(id=row.id, name=row.name, contact=row.contact, message=row.message, created_at=row.created_at)
+            dict(id=row.id, name=row.name, contact=row.contact, email=row.email, company=row.company, message=row.message, created_at=row.created_at)
             for row in rows[:25]
         ], "next": rows[24].id if len(rows) > 25 else None}
 
