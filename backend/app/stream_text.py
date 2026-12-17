@@ -2,6 +2,18 @@
 import re
 
 
+def clean_extracted_prose(text):
+    # Protect fenced/inline code and URLs before normalizing known extraction artifacts.
+    parts = re.split(r"(`{3,}[\s\S]*?`{3,}|~{3,}[\s\S]*?~{3,}|`[^`\n]+`|https?://[^\s)>]+)", text)
+    for index in range(0, len(parts), 2):
+        prose = re.sub(r"(?<=\w)([–—])(?=\w)", r" \1 ", parts[index])
+        prose = re.sub(r"(?<=[–—])(?=[A-Za-zÀ-ÿ])", " ", prose)
+        prose = re.sub(r"\b(dé|micro)-[ \t]*\n?[ \t]*(coupl\w*|services?)\b",
+                       lambda match: "".join(match.groups()), prose, flags=re.IGNORECASE)
+        parts[index] = prose
+    return "".join(parts)
+
+
 class MarkdownProse:
     def __init__(self):
         self.spaces = ""
@@ -70,7 +82,7 @@ class MarkdownProse:
                 if char == "," and self.last in {".", ","}:
                     self.spaces = ""
                     continue
-                if self.spaces and char not in ",.":
+                if (self.spaces and char not in ",.") or (self.last in ("–", "—") and char.isalpha()):
                     # Keep the single space before French : ; ! ? punctuation.
                     emit(" ")
                 self.spaces = ""

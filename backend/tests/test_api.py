@@ -442,7 +442,7 @@ async def test_chat_timing_is_logged_once_without_request_content(client, monkey
     entries = [record.message for record in caplog.records if record.name == "uvicorn.error.minime"]
     assert len(entries) == 1
     metrics = dict(field.split("=") for field in entries[0].split()[1:])
-    assert set(metrics) == {"outcome", "context_ms", "embed_ms", "qdrant_ms", "ttft_ms", "total_ms", "provider", "llm_ttft_ms"}
+    assert set(metrics) == {"outcome", "context_ms", "embed_ms", "qdrant_ms", "ttft_ms", "total_ms", "provider", "llm_ttft_ms", "request_id", "failures"}
     assert metrics["outcome"] == ("failed" if outcome == "interrupted" else outcome)
     assert "private" not in entries[0]
     if outcome == "failed":
@@ -635,3 +635,125 @@ def test_locale_lock_covers_direct_replies_without_changing_freeform_language():
     assert assistant.direct_reply(greeting, "en", lock_language=True).startswith("Hi!")
     assert assistant.direct_reply(greeting, "en").startswith("Bonjour")
     assert assistant.direct_reply("Quelles langues parle Hamza ?", "en", lock_language=True).startswith("Hamza speaks")
+
+
+@pytest.mark.parametrize(("message", "ui", "locale", "phrase"), [
+    ("Write Python quicksort", "fr", "en", "Hamza’s projects"),
+    ("Écris un algorithme de tri rapide", "en", "fr", "projets et les expériences"),
+    ("What are Hamza’s biggest weaknesses?", "fr", "en", "growth areas"),
+    ("Quelles sont les faiblesses de Hamza ?", "en", "fr", "axes de progression"),
+])
+async def test_stream_v2_portfolio_boundaries(client, message, ui, locale, phrase, monkeypatch):
+    http, app, _ = client
+    app.state.runtime = object()
+    profile = AsyncMock()
+    monkeypatch.setattr(assistant, "current_content", profile)
+    response = await http.post("/assistant/stream", json={
+        "message": message, "language": ui, "stream_version": 2,
+    })
+    start, token, terminal = map(json.loads, response.text.splitlines())
+    assert start == {"type": "start", "language": locale}
+    assert token["type"] == "token" and phrase in token["text"]
+    assert terminal == {"type": "sources", "sources": []}
+    assert response.headers["x-minime-request-id"]
+    profile.assert_not_awaited()
+
+
+@pytest.mark.parametrize("with_text", [False, True])
+async def test_stream_v2_explicit_failure(client, monkeypatch, with_text):
+    http, app, _ = client
+    app.state.runtime = object()
+
+    async def fail(*args, **kwargs):
+        if with_text:
+            yield "Partial answer"
+        raise RuntimeError("provider interrupted")
+
+    monkeypatch.setattr(assistant, "reply", fail)
+    response = await http.post("/assistant/stream", json={
+        "message": "What happened to the project?", "language": "fr", "stream_version": 2,
+    })
+    events = list(map(json.loads, response.text.splitlines()))
+    assert response.status_code == 200
+    assert events[0] == {"type": "start", "language": "en"}
+    assert events[-1] == {"type": "error", "code": "interrupted" if with_text else "unavailable"}
+    assert len(events) == (3 if with_text else 2)
+
+
+async def test_language_gate_allows_names_and_rejects_clear_french():
+    async def remainder():
+        yield "."
+
+    text = "At VISEO, Hamza worked with Nour Carreau in Mohammedia on BidConnect"
+    assert (await assistant.check_opening(remainder(), text, "en"))[0] == text
+    with pytest.raises(assistant.WrongOutputLanguage):
+        await assistant.check_opening(remainder(), "Il a travaillé sur le projet et sur les services de Hamza", "en")
+
+
+async def test_groq_first_token_deadline_falls_back_to_gemini(monkeypatch):
+    import asyncio
+    from app.chat_timing import ChatTiming
+
+    async def delayed(**kwargs):
+        await asyncio.sleep(1)
+
+    async def fallback():
+        yield SimpleNamespace(text="The project used Kafka for its event pipeline.")
+
+    monkeypatch.setattr(assistant, "GROQ_FIRST_TOKEN_SECONDS", 0.02)
+    runtime = SimpleNamespace(
+        settings=SimpleNamespace(groq_model="primary", gemini_model="backup"),
+        groq=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=delayed))),
+        gemini=SimpleNamespace(models=SimpleNamespace(generate_content_stream=AsyncMock(return_value=fallback()))),
+    )
+    timing = ChatTiming()
+    result = "".join([token async for token in assistant.answer(runtime, "What did he build?", "en", "[]", timing=timing)])
+    assert result == "The project used Kafka for its event pipeline."
+    assert timing.failures == ["groq:TimeoutError"]
+
+
+def test_extraction_cleanup_preserves_urls_and_code():
+    from app.stream_text import clean_extracted_prose
+
+    text = "Leyton –Stagiaire, composants dé-couplés et micro-services. `micro-services` https://example.org/micro-services"
+    assert clean_extracted_prose(text) == "Leyton – Stagiaire, composants découplés et microservices. `micro-services` https://example.org/micro-services"
+
+
+async def test_rag_stack_question_needs_no_provider_or_cms(client):
+    http, app, _ = client
+    app.state.runtime = object()
+    response = await http.post("/assistant/stream", json={
+        "message": "Quelles technologies sont utilisées pour le RAG dans ce portfolio ?",
+        "language": "en", "stream_version": 2,
+    })
+    start, *body, terminal = map(json.loads, response.text.splitlines())
+    assert start == {"type": "start", "language": "fr"}
+    assert "**Qdrant Cloud**" in "".join(event["text"] for event in body)
+    assert terminal == {"type": "sources", "sources": []}
+
+
+async def test_v2_heartbeats_and_cancels_a_stalled_stream(client, monkeypatch):
+    import asyncio
+
+    http, app, _ = client
+    app.state.runtime = object()
+    closed = asyncio.Event()
+
+    async def stalled(*args, **kwargs):
+        try:
+            yield "Partial answer"
+            await asyncio.Event().wait()
+        finally:
+            closed.set()
+
+    monkeypatch.setattr(assistant, "reply", stalled)
+    monkeypatch.setattr(api, "CHAT_STREAM_SECONDS", 0.05)
+    monkeypatch.setattr(api, "CHAT_HEARTBEAT_SECONDS", 0.01)
+    response = await http.post("/assistant/stream", json={
+        "message": "Explain how it works", "language": "en", "stream_version": 2,
+    })
+    events = list(map(json.loads, response.text.splitlines()))
+    assert events[:2] == [{"type": "start", "language": "en"}, {"type": "token", "text": "Partial answer"}]
+    assert {"type": "heartbeat"} in events
+    assert events[-1] == {"type": "error", "code": "interrupted"}
+    assert closed.is_set()

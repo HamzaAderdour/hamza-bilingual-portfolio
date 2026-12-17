@@ -11,6 +11,7 @@ from sqlalchemy import delete, event, select, text
 from sqlalchemy.dialects.postgresql import insert
 
 from .db import Project
+from .stream_text import clean_extracted_prose
 
 COLLECTION = "hamza_portfolio"
 DIMENSIONS = 768
@@ -43,7 +44,7 @@ class Manifest(BaseModel):
 def chunks(markdown):
     heading, lines, fence = "README", [], ""
     sections = []
-    for line in markdown.splitlines():
+    for line in clean_extracted_prose(markdown).splitlines():
         marker = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
         if marker:
             value = marker[1]

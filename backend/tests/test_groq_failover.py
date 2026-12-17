@@ -98,4 +98,4 @@ async def test_gemini_minimal_thinking_streams_visible_deltas_without_waiting():
     assert config.thinking_config.thinking_level == types.ThinkingLevel.MINIMAL
     assert config.thinking_config.include_thoughts is False
     assert config.http_options.retry_options.attempts == 1
-    assert config.http_options.timeout == 10_000
+    assert config.http_options.timeout == 35_000

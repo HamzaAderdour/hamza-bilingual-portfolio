@@ -33,7 +33,7 @@ export const Route = createFileRoute("/")({
   loader: () => loadPortfolio(),
   head: () => ({
     meta: [
-      { title: "Hamza Aderdour — Data & AI Engineering" },
+      { title: portfolioCopy.fr.pageTitle },
       {
         name: "description",
         content:
@@ -94,6 +94,7 @@ function Index() {
 
   useEffect(() => {
     document.documentElement.lang = language;
+    document.title = portfolioCopy[language].pageTitle;
   }, [language]);
 
   useEffect(() => {

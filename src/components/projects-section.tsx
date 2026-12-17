@@ -11,6 +11,19 @@ import type { Language, PortfolioCopy } from "@/lib/portfolio-i18n";
 import { projectTitle } from "@/lib/project-title";
 import type { FeaturedProjectsResponse } from "@/services/api";
 
+const topicLabels: Record<string, { en: string; fr: string }> = {
+  "case-study": { en: "Case study", fr: "Étude de cas" },
+  "machine-learning": { en: "Machine learning", fr: "Apprentissage automatique" },
+  "data-science": { en: "Data science", fr: "Science des données" },
+  "data-engineering": { en: "Data engineering", fr: "Ingénierie des données" },
+  "r-stats": { en: "Statistics in R", fr: "Statistiques en R" },
+  "statistics": { en: "Statistics", fr: "Statistiques" },
+  "microservices": { en: "Microservices", fr: "Microservices" },
+  "process-automation": { en: "Process automation", fr: "Automatisation des processus" },
+  "rag": { en: "RAG", fr: "RAG" },
+  "bpmn": { en: "BPMN", fr: "BPMN" },
+};
+
 interface ProjectsSectionProps {
   copy: PortfolioCopy;
   language: Language;
@@ -104,7 +117,10 @@ export const ProjectsSection = memo(function ProjectsSection({
                     {[
                       ...new Set([
                         ...(project.stack ?? []),
-                        ...project.topics.filter((t) => t !== "portfolio-featured").slice(0, 3),
+                        ...project.topics.flatMap((topic) => {
+                          const label = topicLabels[topic]?.[language];
+                          return label ? [label] : [];
+                        }).slice(0, 3),
                       ]),
                     ].map((topic) => (
                       <span className="tech-tag" key={topic}>

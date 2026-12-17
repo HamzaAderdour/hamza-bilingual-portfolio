@@ -16,7 +16,16 @@ export interface ChatSource {
   href: string;
 }
 
+export type ChatErrorCode = "interrupted" | "unavailable";
+
+export class ChatStreamError extends Error {
+  constructor(readonly code: ChatErrorCode) {
+    super(code);
+  }
+}
+
 export interface ChatResponse {
+  language?: Language;
   sources: ChatSource[];
 }
 
@@ -49,6 +58,9 @@ const projectSchema = z.object({
   stack: z.array(z.string()).optional(),
 });
 const eventSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("start"), language: z.enum(["en", "fr"]) }),
+  z.object({ type: z.literal("heartbeat") }),
+  z.object({ type: z.literal("error"), code: z.enum(["interrupted", "unavailable"]) }),
   z.object({ type: z.literal("token"), text: z.string() }),
   z.object({ type: z.literal("sources"), sources: z.array(z.object({
     label: z.string().min(1), href: z.union([webUrl, z.string().regex(/^#[\w-]+$/)]),
@@ -160,23 +172,27 @@ export async function streamChatMessage(
     try {
       response = await fetch(`${apiBase()}/assistant/stream`, {
         method: "POST", headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
-        body: JSON.stringify({ message: safeMessage, language, ...(languageMode === "ui" && { language_mode: languageMode }), ...(!pace && { pace }), ...(recent.length && { history: recent }) }),
+        body: JSON.stringify({ message: safeMessage, language, stream_version: 2, ...(languageMode === "ui" && { language_mode: languageMode }), ...(!pace && { pace }), ...(recent.length && { history: recent }) }),
       });
     } catch (error) {
-      if (!(error instanceof TypeError)) throw error;
+      if (error instanceof TypeError) throw new ChatStreamError("unavailable");
+      throw error;
     }
     if (response) {
-      if (!response.ok || !response.body) throw new Error("Assistant unavailable");
+      if (!response.ok || !response.body) throw new ChatStreamError("unavailable");
       const reader = response.body.getReader();
       const decoder = new TextDecoder("utf-8", { fatal: true });
       let buffer = "";
       let sources: ChatSource[] | undefined;
+      let answerLanguage: Language | undefined;
       const consume = (line: string) => {
         if (!line.trim()) return;
         if (sources) throw new Error("Unexpected event after sources");
         const event = eventSchema.parse(JSON.parse(line));
         if (event.type === "token") onChunk(event.text);
-        else sources = event.sources;
+        if (event.type === "start") answerLanguage = event.language;
+        if (event.type === "error") throw new ChatStreamError(event.code);
+        if (event.type === "sources") sources = event.sources;
       };
       try {
         while (true) {
@@ -189,7 +205,7 @@ export async function streamChatMessage(
         }
         consume(buffer);
         if (!sources) throw new Error("Assistant stream missing sources");
-        return { sources };
+        return { sources, ...(answerLanguage && { language: answerLanguage }) };
       } finally {
         await reader.cancel().catch(() => {});
         reader.releaseLock();

@@ -235,7 +235,7 @@ async def test_languages_and_icon_save_refreshes_answers_and_prompt(dashboard):
     reply = await http.post("/assistant/stream", json={"message": "Summarize Hamza's profile", "language": "en"})
     assert reply.status_code == 200
     prompt = create.await_args.kwargs["messages"][0]["content"]
-    assert json.loads(prompt.split("Verified profile: ", 1)[1])["languages"] == entries
+    assert json.JSONDecoder().raw_decode(prompt.split("Verified profile: ", 1)[1])[0]["languages"] == entries
 
 
 async def test_shipped_copy_migration_preserves_custom_values(dashboard):

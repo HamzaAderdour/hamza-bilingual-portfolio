@@ -2,6 +2,7 @@ import { portfolioContent } from "@/data/portfolio-content";
 export type Language = "en" | "fr";
 export const portfolioCopy = {
   en: {
+    pageTitle: "Hamza Aderdour · Data & AI Engineering",
     header: {
       navigationLabel: "Portfolio navigation",
       home: "Hamza Aderdour, home",
@@ -90,14 +91,17 @@ export const portfolioCopy = {
       description: "Ask MiniMe about Hamza’s work.",
       welcome: "Hi, I’m MiniMe. Ask about Hamza’s work, or choose a starting point below.",
       starterLabel: "Start with",
-      interrupted: "The reply was interrupted. Please try again.",
+      interrupted: "The reply was interrupted.",
+      unavailable: "MiniMe couldn’t answer right now.",
+      retry: "Try again",
       follow: {
+        bidconnect: ["How are BidConnect’s services organized?", "Where does BidConnect use RAG?"],
+        aerovelo: ["How does AeroVelo integrate ERP and CRM?", "How are AeroVelo’s data layers organized?"],
+        smartCity: ["How does Leyton’s pipeline ingest events?", "What role does Kafka play in the Smart City pipeline?"],
+        camunda: ["How is the quote workflow organized in Camunda?", "Where does the quote workflow use AI?"],
+        hotel: ["Which models were used to study hotel cancellations?", "How was the hotel booking model evaluated?"],
+        realEstate: ["How were the real estate models compared?", "How was the property data generated?"],
         pfe: ["Which roles interest Hamza?", "What did Hamza study?", "Which languages does Hamza speak?"],
-        data: [
-          "How does AeroVelo integrate ERP and CRM?",
-          "How does the Smart City pipeline ingest events?",
-          "What does the BI dashboard show?",
-        ],
         epm: [
           "How did the Givenchy team use Scrum?",
           "How does Anaplan support retail forecasting?",
@@ -134,6 +138,7 @@ export const portfolioCopy = {
     },
   },
   fr: {
+    pageTitle: "Hamza Aderdour · Ingénierie des données et IA",
     header: {
       navigationLabel: "Navigation du portfolio",
       home: "Hamza Aderdour, accueil",
@@ -224,22 +229,25 @@ export const portfolioCopy = {
       welcome:
         "Bonjour, je suis MiniMe. Posez-moi une question sur le parcours de Hamza ou choisissez un sujet ci-dessous.",
       starterLabel: "Pour commencer",
-      interrupted: "La réponse a été interrompue. Vous pouvez réessayer.",
+      interrupted: "La réponse a été interrompue.",
+      unavailable: "MiniMe est momentanément indisponible.",
+      retry: "Réessayer",
       follow: {
+        bidconnect: ["Comment les services de BidConnect sont-ils organisés ?", "Où BidConnect utilise-t-il le RAG ?"],
+        aerovelo: ["Comment AeroVelo intègre-t-il les données ERP et CRM ?", "Comment les couches de données d’AeroVelo sont-elles organisées ?"],
+        smartCity: ["Comment les événements sont-ils ingérés chez Leyton ?", "Quel est le rôle de Kafka dans le pipeline Smart City ?"],
+        camunda: ["Comment le traitement des devis est-il organisé dans Camunda ?", "Où l’IA intervient-elle dans le traitement des devis ?"],
+        hotel: ["Quels modèles ont été utilisés pour étudier les annulations hôtelières ?", "Comment le modèle de réservation a-t-il été évalué ?"],
+        realEstate: ["Comment les modèles immobiliers ont-ils été comparés ?", "Comment les données immobilières ont-elles été générées ?"],
         pfe: [
           "Quels postes intéressent Hamza ?",
-          "Quelle est votre formation ?",
+          "Quelle est la formation de Hamza ?",
           "Quelles langues parle Hamza ?",
-        ],
-        data: [
-          "Comment AeroVelo intègre-t-il les données ERP et CRM ?",
-          "Comment le pipeline Smart City ingère-t-il les événements ?",
-          "Que montre le tableau de bord BI ?",
         ],
         epm: [
           "Comment l’équipe Givenchy utilisait-elle Scrum ?",
           "Comment Anaplan facilite-t-il les prévisions retail ?",
-          "Quel était votre rôle chez VISEO ?",
+          "Quel était le rôle de Hamza chez VISEO ?",
         ],
         ai: [
           "Comment MiniMe retrouve-t-il les documents ?",

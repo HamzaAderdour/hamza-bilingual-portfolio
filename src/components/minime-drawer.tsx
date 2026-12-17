@@ -15,8 +15,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import type { PortfolioCopy, Language } from "@/lib/portfolio-i18n";
-import { streamChatMessage, type ChatSource, type ChatTurn } from "@/services/api";
+import { portfolioCopy, type PortfolioCopy, type Language } from "@/lib/portfolio-i18n";
+import { ChatStreamError, streamChatMessage, type ChatErrorCode, type ChatSource, type ChatTurn } from "@/services/api";
 
 interface MiniMeDrawerProps {
   open: boolean;
@@ -32,7 +32,8 @@ interface AssistantMessage {
   content: string;
   sources: ChatSource[];
   complete?: boolean;
-  interrupted?: boolean;
+  error?: ChatErrorCode;
+  language?: Language;
 }
 
 const MessageBubble = memo(function MessageBubble({
@@ -40,11 +41,17 @@ const MessageBubble = memo(function MessageBubble({
   thinking,
   sourceLabel,
   onClose,
+  errorLabel,
+  retryLabel,
+  onRetry,
 }: {
   message: AssistantMessage;
   thinking: string;
   sourceLabel: string;
   onClose: () => void;
+  errorLabel: string;
+  retryLabel: string;
+  onRetry?: (() => void) | undefined;
 }) {
   return (
     <article className={`chat-message chat-message-${message.role}`}>
@@ -56,12 +63,18 @@ const MessageBubble = memo(function MessageBubble({
       <div className="message-body">
         {message.content ? (
           message.role === "user" ? <p>{message.content}</p> : (
-            <ChatMarkdown content={message.content} streaming={!message.complete && !message.interrupted} />
+            <ChatMarkdown content={message.content} streaming={!message.complete && !message.error} />
           )
-        ) : (
+        ) : !message.error && (
           <span className="typing-indicator" role="status" aria-label={thinking}>
             <i /><i /><i />
           </span>
+        )}
+        {message.error && (
+          <div role="status">
+            <p>{errorLabel}</p>
+            {onRetry && <Button size="sm" variant="outline" onClick={onRetry}>{retryLabel}</Button>}
+          </div>
         )}
         {message.sources.length > 0 && (
           <div className="message-sources">
@@ -104,7 +117,7 @@ export function MiniMeDrawer({
   }, [messages, streaming]);
 
   const sendMessage = useCallback(
-    async (rawMessage: string, languageMode: "auto" | "ui" = "auto") => {
+    async (rawMessage: string, languageMode: "auto" | "ui" = "auto", locale = language) => {
       const message = rawMessage.trim();
       if (!message || streamingRef.current) return;
 
@@ -123,7 +136,7 @@ export function MiniMeDrawer({
       const pace = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       let answer = "";
       try {
-        const result = await streamChatMessage(message, language, (chunk) => {
+        const result = await streamChatMessage(message, locale, (chunk) => {
           answer += chunk;
           setMessages((current) =>
             current.map((item) =>
@@ -138,17 +151,17 @@ export function MiniMeDrawer({
         }
         setMessages((current) =>
           current.map((item) =>
-            item.id === assistantId ? { ...item, complete: true, sources: result.sources } : item,
+            item.id === assistantId ? { ...item, complete: true, sources: result.sources, language: result.language ?? locale } : item,
           ),
         );
-      } catch {
+      } catch (error) {
+        const code = error instanceof ChatStreamError ? error.code : answer ? "interrupted" : "unavailable";
         setMessages((current) =>
           current.map((item) =>
             item.id === assistantId
               ? {
                   ...item,
-                  interrupted: true,
-                  content: [item.content, copy.assistant.interrupted].filter(Boolean).join("\n\n"),
+                  error: code,
                 }
               : item,
           ),
@@ -158,7 +171,7 @@ export function MiniMeDrawer({
         setStreaming(false);
       }
     },
-    [language, copy.assistant.interrupted],
+    [language],
   );
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -169,17 +182,22 @@ export function MiniMeDrawer({
   const closeDrawer = useCallback(() => onOpenChange(false), [onOpenChange]);
   const latest = messages.at(-1);
   const question = messages.at(-2)?.content ?? "";
-  const context = [question, ...(latest?.sources.map((source) => source.label) ?? [])].join(" ");
-  const topic = /anaplan|epm|givenchy|viseo/i.test(context)
-    ? "epm"
-    : /rag|minime|retriev|documents|\b(ai|ia)\b/i.test(context)
-      ? "ai"
-      : /aerovelo|iot|warehouse|smart city|pipeline|architecture/i.test(context)
-        ? "data"
-        : /pfe|internship|stage|disponib|available|formation|study/i.test(context)
-          ? "pfe"
-          : "general";
-  const suggestions = copy.assistant.follow[topic].filter((prompt) => prompt !== question);
+  const answerLocale = latest?.language ?? language;
+  const projectTopic = (text: string) =>
+    /bid.?connect/i.test(text) ? "bidconnect"
+      : /aerovelo|nour/i.test(text) ? "aerovelo"
+      : /smart.?city|leyton/i.test(text) ? "smartCity"
+      : /givenchy|viseo|anaplan/i.test(text) ? "epm"
+      : /camunda|quote.automation|devis b2b/i.test(text) ? "camunda"
+      : /hotel|hôtel/i.test(text) ? "hotel"
+      : /real estate|immobili|avm/i.test(text) ? "realEstate"
+      : null;
+  const citedProject = (latest?.sources ?? []).map(source => projectTopic(source.label)).find(Boolean);
+  const topic = projectTopic(question) ?? citedProject
+    ?? (/rag|minime|retriev|documents|\\b(ai|ia)\\b/i.test(question) ? "ai"
+      : /pfe|internship|stage|disponib|available|formation|study/i.test(question) ? "pfe"
+      : "general");
+  const suggestions = portfolioCopy[answerLocale].assistant.follow[topic].filter((prompt) => prompt !== question);
 
   return (
     <Sheet onOpenChange={onOpenChange} open={open}>
@@ -252,6 +270,9 @@ export function MiniMeDrawer({
                 thinking={copy.assistant.thinking}
                 sourceLabel={copy.assistant.sourceLabel}
                 onClose={closeDrawer}
+                errorLabel={message.error === "unavailable" ? copy.assistant.unavailable : copy.assistant.interrupted}
+                retryLabel={copy.assistant.retry}
+                onRetry={message === latest && message.error ? () => void sendMessage(question) : undefined}
               />
               {message === latest && message.complete && (
                 <div className="starter-list follow-up-list" data-follow-ups>
@@ -261,7 +282,7 @@ export function MiniMeDrawer({
                       className="starter-chip h-auto whitespace-normal text-left"
                       size="sm"
                       variant="outline"
-                      onClick={() => void sendMessage(prompt, "ui")}
+                      onClick={() => void sendMessage(prompt, "ui", answerLocale)}
                     >
                       {prompt}
                     </Button>

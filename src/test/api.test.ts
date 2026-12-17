@@ -72,14 +72,37 @@ describe("live portfolio API", () => {
     await expect(submitContactNote(note)).rejects.toThrow();
   });
 
+  it("reports resolved language and ignores heartbeats in a v2 stream", async () => {
+    request.mockResolvedValue(new Response([
+      '{"type":"start","language":"fr"}',
+      '{"type":"heartbeat"}',
+      '{"type":"token","text":"Bonjour"}',
+      '{"type":"sources","sources":[]}',
+    ].join("\n")));
+    const onToken = vi.fn();
+    await expect(streamChatMessage("Bonjour", "en", onToken)).resolves.toEqual({ language: "fr", sources: [] });
+    expect(onToken.mock.calls).toEqual([["Bonjour"]]);
+  });
+
+  it("preserves delivered text before a terminal interruption", async () => {
+    request.mockResolvedValue(new Response([
+      '{"type":"start","language":"en"}',
+      '{"type":"token","text":"Partial answer"}',
+      '{"type":"error","code":"interrupted"}',
+    ].join("\n")));
+    const onToken = vi.fn();
+    await expect(streamChatMessage("What happened?", "fr", onToken)).rejects.toMatchObject({ code: "interrupted" });
+    expect(onToken.mock.calls).toEqual([["Partial answer"]]);
+  });
+
   it("locks the locale for preset prompts only", async () => {
     const terminal = '{"type":"sources","sources":[]}';
     request.mockImplementation(async () => new Response(terminal));
     await streamChatMessage("HR summary", "en", vi.fn(), [], false, "ui");
     await streamChatMessage("Bonjour", "en", vi.fn());
     const [preset, typed] = request.mock.calls.map((call) => JSON.parse(String(call[1]?.body)));
-    expect(preset).toEqual({ message: "HR summary", language: "en", language_mode: "ui", pace: false });
-    expect(typed).toEqual({ message: "Bonjour", language: "en" });
+    expect(preset).toEqual({ message: "HR summary", language: "en", language_mode: "ui", pace: false, stream_version: 2 });
+    expect(typed).toEqual({ message: "Bonjour", language: "en", stream_version: 2 });
   });
 
   it("validates email independently of optional company", () => {

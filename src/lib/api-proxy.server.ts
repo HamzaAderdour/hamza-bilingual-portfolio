@@ -7,7 +7,7 @@ const routes: Record<string, RegExp> = {
 
 const responseHeaders = [
   "content-type", "content-disposition", "cache-control", "etag", "retry-after",
-  "x-content-type-options", "x-accel-buffering", "vercel-cdn-cache-control",
+  "x-content-type-options", "x-accel-buffering", "x-minime-request-id", "vercel-cdn-cache-control",
 ];
 
 function failure(status: number, detail: string) {

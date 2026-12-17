@@ -30,7 +30,12 @@ from .config import Settings
 from .db import Base, Contact, Project, database_engine
 from .sync import github_client, synchronize
 from .chat_cache import ChatCache
+from .chat_language import reply_language
 from .chat_timing import ChatTiming
+
+CHAT_START_SECONDS = 17
+CHAT_STREAM_SECONDS = 28
+CHAT_HEARTBEAT_SECONDS = 3
 
 
 # Match a single bare mailbox, including plus-addressing and multi-label domains.
@@ -88,6 +93,7 @@ class Question(BaseModel):
     history: list[ChatTurn] = Field(default_factory=list, max_length=6)
     pace: bool = True
     language_mode: Literal["auto", "ui"] = "auto"
+    stream_version: Literal[1, 2] = 1
 
 
 RESEND_ERROR_NAMES = {
@@ -200,7 +206,7 @@ def create_app(settings=None):
                 )
                 stack.push_async_callback(qdrant.close)
                 groq = await stack.enter_async_context(
-                    AsyncGroq(api_key=settings.groq_api_key, max_retries=0, timeout=8.0)
+                    AsyncGroq(api_key=settings.groq_api_key, max_retries=0, timeout=35.0)
                 )
                 gemini = await stack.enter_async_context(
                     genai.Client(api_key=settings.gemini_api_key).aio
@@ -300,43 +306,80 @@ def create_app(settings=None):
         runtime = app.state.runtime
         timing = ChatTiming()
         sources = []
+        enhanced = question.stream_version == 2
+        locked = question.language_mode == "ui"
+        language = reply_language(question.message, question.language, lock=locked)
         tokens = assistant.reply(
-            runtime, question.message, question.language, sources,
+            runtime, question.message, language, sources,
             history=[turn.model_dump() for turn in question.history], timing=timing, pace=question.pace,
-            **({"lock_language": True} if question.language_mode == "ui" else {}),
+            **({"lock_language": True} if locked or enhanced else {}),
         )
-        try:
-            first = await anext(tokens)
-        except asyncio.CancelledError:
-            timing.log("cancelled")
-            raise
-        except Exception:
-            timing.log("failed")
-            raise HTTPException(502, "Assistant unavailable") from None
-        timing.first_token()
+        first = None
+        if not enhanced:
+            try:
+                first = await asyncio.wait_for(anext(tokens), timeout=CHAT_START_SECONDS)
+            except asyncio.CancelledError:
+                timing.log("cancelled")
+                raise
+            except Exception as exc:
+                timing.record_failure("request", type(exc).__name__)
+                timing.log("failed")
+                raise HTTPException(502, "Assistant unavailable") from None
 
         async def events():
             def line(data):
                 return json.dumps(data, ensure_ascii=False) + "\n"
 
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + CHAT_START_SECONDS
+            pending = None
             outcome = "cancelled"
+            token = first
             try:
-                yield line({"type": "token", "text": first})
-                async for token in tokens:
-                    yield line({"type": "token", "text": token})
-                yield line({"type": "sources", "sources": sources})
+                if enhanced:
+                    yield line({"type": "start", "language": language})
+                while True:
+                    if token is not None:
+                        if timing.ttft_ms is None:
+                            timing.first_token()
+                            deadline = loop.time() + CHAT_STREAM_SECONDS
+                        yield line({"type": "token", "text": token})
+                        token = None
+                    remaining = deadline - loop.time()
+                    if remaining <= 0:
+                        raise TimeoutError
+                    if pending is None:
+                        pending = asyncio.create_task(anext(tokens, None))
+                    done, _ = await asyncio.wait(
+                        {pending}, timeout=min(CHAT_HEARTBEAT_SECONDS, remaining) if enhanced else remaining,
+                    )
+                    if not done:
+                        if enhanced and loop.time() < deadline:
+                            yield line({"type": "heartbeat"})
+                        continue
+                    token = pending.result()
+                    pending = None
+                    if token is None:
+                        break
                 outcome = "complete"
-            except Exception:
+                yield line({"type": "sources", "sources": sources})
+            except Exception as exc:
                 outcome = "failed"
-                return  # Missing terminal sources signals interruption to the drawer.
+                timing.record_failure("stream" if timing.ttft_ms is not None else "start", type(exc).__name__)
+                if enhanced:
+                    yield line({"type": "error", "code": "interrupted" if timing.ttft_ms is not None else "unavailable"})
             finally:
                 try:
+                    if pending is not None:
+                        pending.cancel()
+                        await asyncio.gather(pending, return_exceptions=True)
                     await tokens.aclose()
                 finally:
                     timing.log(outcome)
 
         return StreamingResponse(events(), media_type="application/x-ndjson", headers={
             "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no",
+            "X-MiniMe-Request-ID": timing.request_id,
         })
 
     return app
