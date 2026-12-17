@@ -220,6 +220,7 @@ def create_app(settings=None):
                     qdrant=qdrant,
                     groq=groq,
                     groq_cooldown=assistant.GroqCooldown(),
+                    groq_backup_cooldown=assistant.GroqCooldown(),
                     gemini=gemini,
                     github=github,
                     chat_cache=chat_cache,
@@ -362,7 +363,7 @@ def create_app(settings=None):
                     if token is None:
                         break
                 outcome = "complete"
-                yield line({"type": "sources", "sources": sources})
+                yield line({"type": "sources", "sources": sources, **({"degraded": True} if enhanced and timing.degraded else {})})
             except Exception as exc:
                 outcome = "failed"
                 timing.record_failure("stream" if timing.ttft_ms is not None else "start", type(exc).__name__)

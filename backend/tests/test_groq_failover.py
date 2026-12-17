@@ -99,3 +99,35 @@ async def test_gemini_minimal_thinking_streams_visible_deltas_without_waiting():
     assert config.thinking_config.include_thoughts is False
     assert config.http_options.retry_options.attempts == 1
     assert config.http_options.timeout == 35_000
+
+
+async def test_groq_model_cooldowns_are_independent():
+    calls = []
+
+    def respond(request):
+        import json
+        model = json.loads(request.content)["model"]
+        calls.append(model)
+        if model == "openai/gpt-oss-120b":
+            return httpx.Response(429, headers={"Retry-After": "20"}, json={"error": {"message": "Limited"}})
+        return httpx.Response(200, headers={"Content-Type": "text/event-stream"}, text=(
+            'data: {"id":"test","object":"chat.completion.chunk","created":1,'
+            '"model":"openai/gpt-oss-20b","choices":[{"index":0,"delta":{"content":"The project uses Kafka."}}]}\n\n'
+            'data: [DONE]\n\n'
+        ))
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(respond))
+    gemini = AsyncMock()
+    async with AsyncGroq(api_key="test-key", http_client=http, max_retries=0) as groq:
+        runtime = SimpleNamespace(
+            settings=SimpleNamespace(groq_model="openai/gpt-oss-120b", groq_fallback_model="openai/gpt-oss-20b", gemini_model="backup"),
+            groq=groq, groq_cooldown=assistant.GroqCooldown(), groq_backup_cooldown=assistant.GroqCooldown(),
+            gemini=SimpleNamespace(models=SimpleNamespace(generate_content_stream=gemini)),
+        )
+        for _ in range(2):
+            text = "".join([part async for part in assistant.answer(runtime, "What is the stack?", "en", "[]")])
+            assert text == "The project uses Kafka."
+        assert calls == ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "openai/gpt-oss-20b"]
+        assert runtime.groq_cooldown.active()
+        assert not runtime.groq_backup_cooldown.active()
+        gemini.assert_not_awaited()

@@ -11,17 +11,18 @@ logger = logging.getLogger("uvicorn.error.minime")
 @dataclass
 class ChatTiming:
     request_id: str = field(default_factory=lambda: uuid4().hex)
+    degraded: bool = False
     failures: list[str] = field(default_factory=list)
     started: float = field(default_factory=perf_counter)
     context_ms: float = 0
     embed_ms: float = 0
     qdrant_ms: float = 0
     ttft_ms: float | None = None
-    provider: Literal["groq", "gemini"] | None = None
+    provider: Literal["groq", "groq_backup", "gemini"] | None = None
     llm_ttft_ms: float | None = None
     _llm_started: float | None = field(default=None, init=False)
 
-    def start_provider(self, provider: Literal["groq", "gemini"]):
+    def start_provider(self, provider: Literal["groq", "groq_backup", "gemini"]):
         self.provider = provider
         self._llm_started = perf_counter()
         self.llm_ttft_ms = None

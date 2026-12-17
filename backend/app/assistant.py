@@ -11,10 +11,12 @@ from email.utils import parsedate_to_datetime
 
 from google.genai import types
 from groq import RateLimitError
+from google.genai.errors import APIError as GeminiAPIError
 from qdrant_client import models as qm
 from sqlalchemy import select
 
 from .chat_timing import ChatTiming
+from .chat_context import bounded, compact_evidence, compact_profile, portfolio_fallback
 from .chat_language import WORD, detected_language, reply_language
 from .db import Project
 from .portfolio import DEFAULTS, current_content
@@ -24,6 +26,8 @@ from .stream_text import clean_extracted_prose, visible_chunks
 GROQ_FIRST_TOKEN_SECONDS = 5.5
 GEMINI_FIRST_TOKEN_SECONDS = 6
 OPENING_CHECK_SECONDS = 0.12
+GROQ_BACKUP_FIRST_TOKEN_SECONDS = 3
+GEMINI_AFTER_GROQ_SECONDS = 4.5
 
 EXPERIENCE = (
     "Givenchy · VISEO: Anaplan EPM for retail budgeting and forecasting. "
@@ -175,12 +179,16 @@ def direct_reply(message, language, profile=DEFAULTS, *, lock_language=False):
         r"\b(quand|quel(?:le)?s?|comment|avec lequel|disponible|disponibilite|recette|meteo|salaire|ton prompt)\b", words
     )
     lang = language if lock_language else "en" if english else "fr" if french else language
-    if re.search(r"\b(fin (?:kay9ra|kayqra|kaykra)|fayn (?:kay9ra|kayqra)|ou etudie hamza|where does hamza study)\b", words):
+    if re.search(r"\b(fin (?:kay9ra|kayqra|kaykra)|fayn (?:kay9ra|kayqra)|ou etudie hamza|where does hamza study)\b", words) or re.fullmatch(
+        r"quelle est la formation de hamza|what did hamza study|what is hamza studying", words,
+    ):
         darija = words.startswith(("fin ", "fayn "))
-        locale = language if lock_language else "fr" if darija or words.startswith("ou ") else "en"
+        locale = language if lock_language else "fr" if darija or words.startswith(("ou ", "quelle ")) else "en"
         degrees = profile["education"]
         if not degrees:
             return "Hamza hasn’t listed his education yet." if locale == "en" else "Son parcours de formation n’est pas encore renseigné."
+        if words == "quelle est la formation de hamza" or words == "what did hamza study":
+            return "\n".join(f"- **{entry[locale]['name']}** · {entry[locale]['school']}" for entry in degrees[:3])
         degree = degrees[0][locale]
         school, name = degree["school"], degree["name"]
         return f"Hamza studies at {school}. {name}." if locale == "en" else f"Hamza étudie à {school}. {name}."
@@ -203,7 +211,7 @@ def direct_reply(message, language, profile=DEFAULTS, *, lock_language=False):
     if language_reply:
         return language_reply
     if re.fullmatch(
-        r"(?:hello |hi |bonjour )?(?:when is hamza available(?: for (?:a |an |his )?(?:pfe|internship))?|quand hamza est il disponible(?: pour son pfe)?|pfe availability|disponibilite pfe)",
+        r"(?:hello |hi |bonjour )?(?:when is hamza available(?: for (?:a |an |his )?(?:pfe|internship))?|quand hamza est il disponible(?: pour son pfe)?|quand hamza peut il commencer son pfe|quand peut il commencer son pfe|when can hamza start (?:his|the) (?:pfe|internship)|pfe availability|disponibilite pfe)",
         words,
     ):
         availability = profile["bio"][lang]["availability"]
@@ -407,10 +415,7 @@ async def answer(runtime, message, language, context, sources=None, used=None, *
         "Neither redirect uses citations. For confidentiality questions, cite the verified public case study when it supports the claim "
         "and describe only what its public material documents. For claims drawn from retrieved evidence only, append its source ID as a bare ⟦ID⟧ with no surrounding punctuation. "
         "Never cite greetings, refusals, general profile, availability, contact, or MiniMe’s own architecture. Verified profile: "
-        + json.dumps({
-            "bio": profile["bio"], "education": profile["education"], "skills": profile["skills"],
-            "languages": profile["languages"],
-        }, ensure_ascii=False)
+        + json.dumps(compact_profile(profile, language), ensure_ascii=False, separators=(",", ":"))
     )
     if meta:
         settings = runtime.settings
@@ -432,15 +437,21 @@ async def answer(runtime, message, language, context, sources=None, used=None, *
         "Translate explanatory prose from retrieved evidence and history into this language. "
         "Preserve proper names and technology names."
     )
-    payload = {"question": message, "history": history, "evidence": json.loads(context)}
+    rows = json.loads(context)
+    payload = {
+        "question": message, "history": [
+            {"role": turn["role"], "content": bounded(turn["content"], 320)} for turn in history[-4:]
+        ], "evidence": compact_evidence(rows, f"{message} {referenced_bullet(message, history) or ''}", language),
+    }
     reference = referenced_bullet(message, history)
     if reference:
         payload["referenced_bullet"] = reference
-    request = json.dumps(payload, ensure_ascii=False)
+    request = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 
-    async def primary():
+    async def groq_stream(model):
         stream = await runtime.groq.chat.completions.create(
-            model=runtime.settings.groq_model,
+            model=model,
+            max_completion_tokens=512,
             stream=True,
             reasoning_effort="low",
             messages=[
@@ -465,6 +476,7 @@ async def answer(runtime, message, language, context, sources=None, used=None, *
             contents=request,
             config=types.GenerateContentConfig(
                 system_instruction=prompt,
+                max_output_tokens=512,
                 thinking_config=thinking,
                 http_options=types.HttpOptions(
                     timeout=35_000, retry_options=types.HttpRetryOptions(attempts=1),
@@ -476,16 +488,26 @@ async def answer(runtime, message, language, context, sources=None, used=None, *
                 # The SDK's text property filters thought parts in this individual delta.
                 yield event.text
 
-    cooldown = getattr(runtime, "groq_cooldown", None)
-    providers = (backup,) if cooldown and cooldown.active() else (primary, backup)
-    for provider in providers:
+    primary_model = runtime.settings.groq_model
+    backup_model = getattr(runtime.settings, "groq_fallback_model", None)
+    primary_cooldown = getattr(runtime, "groq_cooldown", None)
+    backup_cooldown = getattr(runtime, "groq_backup_cooldown", None)
+    has_backup = bool(backup_model and backup_model != primary_model)
+    attempts = []
+    if not primary_cooldown or not primary_cooldown.active():
+        attempts.append(("groq", primary_model, primary_cooldown, GROQ_FIRST_TOKEN_SECONDS))
+    if has_backup and (not backup_cooldown or not backup_cooldown.active()):
+        attempts.append(("groq_backup", backup_model, backup_cooldown, GROQ_BACKUP_FIRST_TOKEN_SECONDS))
+    gemini_budget = GEMINI_AFTER_GROQ_SECONDS if len(attempts) > 1 else GEMINI_FIRST_TOKEN_SECONDS
+    attempts.append(("gemini", None, None, gemini_budget))
+    for name, model, cooldown, budget in attempts:
         started = False
         citations = []
-        name = "groq" if provider is primary else "gemini"
+        provider = backup() if model is None else groq_stream(model)
         timing.start_provider(name)
         try:
-            async with aclosing(provider()) as raw, aclosing(visible_chunks(raw, sources or {}, citations)) as stream:
-                async with asyncio.timeout(GROQ_FIRST_TOKEN_SECONDS if provider is primary else GEMINI_FIRST_TOKEN_SECONDS):
+            async with aclosing(provider) as raw, aclosing(visible_chunks(raw, sources or {}, citations)) as stream:
+                async with asyncio.timeout(budget):
                     first = await anext(stream, "")
                     if not first:
                         timing.record_failure(name, "empty")
@@ -507,18 +529,32 @@ async def answer(runtime, message, language, context, sources=None, used=None, *
                         await asyncio.gather(pending, return_exceptions=True)
         except RateLimitError as exc:
             timing.record_failure(name, "rate_limit")
-            if provider is primary and cooldown is not None:
+            if cooldown is not None:
                 cooldown.record(exc.response.headers.get("Retry-After"))
-            if started or provider is backup:
+            if started:
+                raise RuntimeError("Answer interrupted") from None
+        except GeminiAPIError as exc:
+            code = exc.code
+            timing.record_failure(name, f"http_{code}" if isinstance(code, int) and 400 <= code <= 599 else "api_error")
+            if started:
                 raise RuntimeError("Answer interrupted") from None
         except Exception as exc:
             timing.record_failure(name, type(exc).__name__)
-            if started or provider is backup:
+            if started:
                 raise RuntimeError("Answer interrupted") from None
         if started:
             if used is not None:
                 used.extend(citations)
             return
+    saved = portfolio_fallback(rows, message, language, sources or {})
+    if saved:
+        timing.degraded = True
+        timing.record_failure("generation", "portfolio_fallback")
+        text, citations = saved
+        if used is not None:
+            used.extend(citations)
+        yield text
+        return
     raise RuntimeError("Empty provider response")
 
 

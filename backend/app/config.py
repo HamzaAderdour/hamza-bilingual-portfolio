@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     qdrant_api_key: str
     groq_api_key: str
     groq_model: str = "openai/gpt-oss-120b"
+    groq_fallback_model: str = "openai/gpt-oss-20b"
     direct_reply_initial_ms: int = Field(default=250, ge=0, le=1000)
     direct_reply_chunk_ms: int = Field(default=22, ge=0, le=100)
     gemini_api_key: str

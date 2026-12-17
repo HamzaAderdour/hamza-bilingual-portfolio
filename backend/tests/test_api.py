@@ -359,7 +359,11 @@ async def test_history_reaches_both_providers_after_fallback(client, monkeypatch
         body["history"] = history
     result = await http.post("/assistant/stream", json=body)
     assert result.status_code == 200
-    expected = {"question": body["message"], "history": history, "evidence": []}
+    expected_history = [
+        {"role": turn["role"], "content": turn["content"] if len(turn["content"]) <= 320 else turn["content"][:320] + "…"}
+        for turn in history[-4:]
+    ]
+    expected = {"question": body["message"], "history": expected_history, "evidence": []}
     assert groq_create.await_args.kwargs["reasoning_effort"] == "low"
     primary = groq_create.await_args.kwargs["messages"]
     backup = gemini_generate.await_args.kwargs
@@ -757,3 +761,47 @@ async def test_v2_heartbeats_and_cancels_a_stalled_stream(client, monkeypatch):
     assert {"type": "heartbeat"} in events
     assert events[-1] == {"type": "error", "code": "interrupted"}
     assert closed.is_set()
+
+
+@pytest.mark.parametrize(("question", "language", "expected"), [
+    ("Quand Hamza peut-il commencer son PFE ?", "fr", "2027"),
+    ("When can Hamza start his PFE?", "en", "2027"),
+    ("Quelle est la formation de Hamza ?", "fr", "FST Mohammedia"),
+    ("What did Hamza study?", "en", "FST Mohammedia"),
+])
+async def test_common_recruiter_chips_use_the_cms_without_a_model(client, monkeypatch, question, language, expected):
+    http, app, _ = client
+    app.state.runtime = object()
+    model = AsyncMock(side_effect=AssertionError("the model should not be called"))
+    monkeypatch.setattr(assistant, "answer", model)
+    response = await http.post("/assistant/stream", json={
+        "message": question, "language": language, "language_mode": "ui", "stream_version": 2, "pace": False,
+    })
+    events = list(map(json.loads, response.text.splitlines()))
+    assert expected in "".join(event["text"] for event in events if event["type"] == "token")
+    assert events[-1] == {"type": "sources", "sources": []}
+    model.assert_not_called()
+
+
+async def test_provider_outage_returns_sourced_portfolio_summary(client, monkeypatch):
+    http, app, _ = client
+    project = {
+        "source": "P1", "name": "Smart City", "category": "internship", "organization": "Leyton",
+        "summary_en": "A real-time IoT pipeline for city data.", "stack": ["Kafka"],
+    }
+    citation = {"label": "Smart City", "href": "#experience"}
+    monkeypatch.setattr(assistant, "evidence", AsyncMock(return_value=(json.dumps([project]), {"P1": citation})))
+    create = AsyncMock(side_effect=RuntimeError("provider unavailable"))
+    app.state.runtime = SimpleNamespace(
+        settings=SimpleNamespace(groq_model="primary", groq_fallback_model="secondary", gemini_model="gemini"),
+        groq=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create))),
+        gemini=SimpleNamespace(models=SimpleNamespace(generate_content_stream=create)),
+    )
+    response = await http.post("/assistant/stream", json={
+        "message": "What did Hamza build at Leyton?", "language": "en", "stream_version": 2,
+    })
+    start, token, terminal = map(json.loads, response.text.splitlines())
+    assert start == {"type": "start", "language": "en"}
+    assert "A real-time IoT pipeline" in token["text"]
+    assert terminal == {"type": "sources", "sources": [citation], "degraded": True}
+    assert create.await_count == 3

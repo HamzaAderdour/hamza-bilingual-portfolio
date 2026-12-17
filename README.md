@@ -14,13 +14,13 @@ A French and English engineering portfolio with a publishing dashboard and a str
 | API | Containerized FastAPI on Render |
 | Content | Neon PostgreSQL stores bilingual content, assets, featured projects, and recruiter notes |
 | Retrieval | Gemini embeddings and Qdrant Cloud index and retrieve README passages. Neon supplies structured project metadata |
-| Generation | Groq `openai/gpt-oss-120b` streams replies, with Gemini Flash as failover |
+| Generation | Groq `openai/gpt-oss-120b` streams replies, with Groq GPT-OSS 20B and Gemini Flash as fallbacks |
 | Operations | GitHub Actions triggers project sync. Resend sends contact alerts over HTTPS |
 
 ## Engineering highlights
 
 - **Measured RAG latency.** Cold time to first token fell from an earlier baseline of about 10 s to 1.57 s in a live benchmark. Warm Qdrant retrieval took about 69 ms. The backend reuses provider connections, caches portfolio reads and query embeddings, and logs phase and provider timings.
-- **Rate-limit failover.** Groq runs with zero SDK retries. Before the first visible token, a `429` triggers Gemini Flash and opens a cooldown of up to 30 seconds so subsequent requests can bypass the rate-limited provider.
+- **Rate-limit failover.** Groq runs with zero SDK retries. Before the first visible token, a `429` pauses the affected model for up to 30 seconds and lets the next eligible model answer. If generation fails for a known portfolio topic, MiniMe can return a sourced summary.
 - **Protected publishing.** The fail-closed `/admin` dashboard uses HMAC-signed session cookies backed by revocable server-side sessions. It checks request origins for writes, throttles sign-in attempts, and uses content revisions to prevent stale edits from overwriting newer changes.
 - **Automated verification.** Pytest covers backend validation, provider failover, caching, and sync. Vitest covers API contracts and Markdown rendering. Playwright exercises browser flows and streaming.
 
