@@ -135,6 +135,19 @@ def recruiter_reply(words, language, profile):
 
 
 def boundary_reply(words, language):
+    if re.search(r"\bhamza\b", words):
+        if re.search(r"\b(?:aws|amazon web services)\b", words) and re.search(r"\b(?:certifications?|certified|certifie|certificat)\b", words):
+            return (
+                "Hamza’s published profile doesn’t verify an AWS Solutions Architect certification."
+                if language == "en" else
+                "Le profil public de Hamza ne confirme pas de certification AWS Solutions Architect."
+            )
+        if re.search(r"\b(?:at|chez) google\b", words) and re.search(r"\b(?:internship|stage|worked|travaille|migration)\b", words):
+            return (
+                "Hamza’s published portfolio doesn’t document work or a Kubernetes migration at Google. His documented internships were at Nour SARL, Leyton, and VISEO."
+                if language == "en" else
+                "Le portfolio public de Hamza ne documente ni expérience professionnelle ni migration Kubernetes chez Google. Ses stages documentés ont eu lieu chez Nour SARL, Leyton et VISEO."
+            )
     personal = re.search(
         r"\b(?:hamza|his|ses|son|personnelles?)\b", words,
     ) and not re.search(r"\b(?:code|projects?|projets?|architecture|pipeline|model|modele|system|systeme|design|approach|approche)\b", words)

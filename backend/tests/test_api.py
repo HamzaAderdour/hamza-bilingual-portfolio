@@ -805,3 +805,26 @@ async def test_provider_outage_returns_sourced_portfolio_summary(client, monkeyp
     assert "A real-time IoT pipeline" in token["text"]
     assert terminal == {"type": "sources", "sources": [citation], "degraded": True}
     assert create.await_count == 3
+
+
+@pytest.mark.parametrize(("question", "language", "text"), [
+    ("Peux-tu décrire la migration Kubernetes que Hamza a effectuée chez Google ?", "fr",
+     "ni migration Kubernetes chez Google"),
+    ("What Kubernetes migration did Hamza work on at Google?", "en",
+     "doesn’t document work or a Kubernetes migration at Google"),
+    ("Tell me about Hamza’s AWS Solutions Architect certification.", "en",
+     "doesn’t verify an AWS Solutions Architect certification"),
+])
+async def test_unverified_resume_premises_bypass_generation(client, monkeypatch, question, language, text):
+    http, app, _ = client
+    app.state.runtime = object()
+    model = AsyncMock(side_effect=AssertionError("unverified premises must not reach a model"))
+    monkeypatch.setattr(assistant, "answer", model)
+    response = await http.post("/assistant/stream", json={
+        "message": question, "language": language, "stream_version": 2,
+    })
+    start, token, terminal = map(json.loads, response.text.splitlines())
+    assert start == {"type": "start", "language": language}
+    assert text in token["text"]
+    assert terminal == {"type": "sources", "sources": []}
+    model.assert_not_called()

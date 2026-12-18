@@ -89,20 +89,6 @@ def portfolio_fallback(context, message, language, sources):
     english = language == "en"
     projects = project_rows(context)
     selected = project_matches(context, message)
-    if re.search(r"\b(?:certifications?|certifie|certified)\b", words):
-        text = (
-            "Hamza’s published profile doesn’t verify that certification. You can ask him directly about any credentials outside the portfolio."
-            if english else
-            "Le profil public de Hamza ne confirme pas cette certification. Vous pouvez lui demander directement quels autres titres il détient."
-        )
-        return text, []
-    if re.search(r"\bgoogle\b", words) and re.search(r"\b(?:internship|stage|kubernetes|migration)\b", words):
-        text = (
-            "Hamza’s published experience doesn’t list an internship or a Kubernetes migration at Google."
-            if english else
-            "Le parcours public de Hamza ne mentionne ni stage ni migration Kubernetes chez Google."
-        )
-        return text, []
     if not selected:
         if re.search(r"\b(?:resume pour les rh|hr summary|internships|experiences?)\b", words):
             selected = [row for row in projects if row["category"] == "internship"][:3]
